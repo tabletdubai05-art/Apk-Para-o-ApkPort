@@ -123,6 +123,7 @@ export interface DownloadTask {
   errorMessage?: string;
   initiatedAt?: number;
   updatedAt: number;
+  userId?: string | null;
 }
 
 export interface RelatoDesempenho {
@@ -165,4 +166,44 @@ export interface ResolvedUserCollection {
   games: Jogo[];
   coverUrl: string;
 }
+
+export type HistoryTab = 'visualizacoes' | 'downloads';
+
+export type HistoryPeriodFilter = 'todos' | 'hoje' | 'semana';
+
+export type HistoryTimeGroup = 'hoje' | 'ontem' | 'semana' | 'antigos';
+
+export type HistoryItemKind = 'jogo' | 'app';
+
+export interface ViewHistoryEntry {
+  id: string;
+  itemType: HistoryItemKind;
+  itemId: string;
+  titulo: string;
+  capaUrl?: string | null;
+  categoria?: string | null;
+  viewedAt: number;
+}
+
+export interface DownloadHistoryEntry {
+  id: string;
+  taskId: string;
+  itemType: HistoryItemKind;
+  itemId: string;
+  titulo: string;
+  capaUrl?: string | null;
+  arquivoNome: string;
+  fileName: string;
+  versao?: string | null;
+  tamanho?: string | null;
+  method: DownloadMethod;
+  mode: DownloadMode;
+  status: DownloadStatus;
+  errorMessage?: string | null;
+  webseedUrl?: string | null;
+  torrentUrl?: string | null;
+  downloadedAt: number;
+  sourceTask?: DownloadTask;
+}
+
 

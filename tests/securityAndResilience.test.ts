@@ -45,10 +45,23 @@ import {
   resolveUserCollectionCover,
   sanitizeCollectionName,
 } from '../src/services/userCollections';
+import {
+  getHistoryTimeGroup,
+  getRecordedDownloadStatus,
+  getViewHistoryStorageKey,
+  matchesHistoryPeriodFilter,
+  mergeDownloadHistoryEntries,
+  sanitizeCloudCapaUrl,
+  sortAndDedupeViewHistory,
+  upsertLocalViewHistory,
+} from '../src/services/userHistory';
 import type {
+  DownloadHistoryEntry,
+  DownloadTask,
   Jogo,
   UsuarioColecao,
   UsuarioColecaoJogo,
+  ViewHistoryEntry,
 } from '../src/types/game';
 
 describe('urlSecurity — Proteção de URLs, APK Updates, Archive.org, Magnet & Intents', () => {
@@ -528,6 +541,230 @@ describe('userCollections — Coleções Personalizadas, Capas e Sanitização',
     assert.equal(
       resolveUserCollectionCover({ capa_jogo_id: '999' }, [game1, game2]),
       'https://cdn.example.com/hk.jpg'
+    );
+  });
+});
+
+describe('userHistory — Deduplicação, Agrupamento Temporal, Isolamento e Status Real de Downloads', () => {
+  it('deduplica visualizações repetidas, ordena do mais recente ao mais antigo e separa jogo de app com mesmo ID', () => {
+    const initial: ViewHistoryEntry[] = [
+      {
+        id: 'jogo::10',
+        itemType: 'jogo',
+        itemId: '10',
+        titulo: 'Hollow Knight',
+        capaUrl: 'https://cdn.example.com/hk.jpg',
+        categoria: 'Metroidvania',
+        viewedAt: 1_000,
+      },
+      {
+        id: 'app::10',
+        itemType: 'app',
+        itemId: '10',
+        titulo: 'RetroArch',
+        capaUrl: 'https://cdn.example.com/ra.jpg',
+        categoria: 'Emulador',
+        viewedAt: 2_000,
+      },
+    ];
+
+    const updated = upsertLocalViewHistory(initial, {
+      itemType: 'jogo',
+      itemId: '10',
+      titulo: 'Hollow Knight\nEdição\tCompleta',
+      capaUrl: 'javascript:alert(1)',
+      categoria: 'Metroidvania',
+      viewedAt: 5_000,
+    });
+
+    assert.equal(updated.length, 2);
+    assert.equal(updated[0].itemType, 'jogo');
+    assert.equal(updated[0].viewedAt, 5_000);
+    assert.equal(updated[0].titulo, 'Hollow Knight Edição Completa');
+    assert.equal(updated[0].capaUrl, null);
+    assert.equal(updated[1].itemType, 'app');
+    assert.equal(updated[1].viewedAt, 2_000);
+
+    const deduped = sortAndDedupeViewHistory([
+      ...updated,
+      {
+        id: 'dup',
+        itemType: 'app',
+        itemId: '10',
+        titulo: 'RetroArch',
+        capaUrl: 'https://cdn.example.com/ra.jpg',
+        categoria: 'Emulador',
+        viewedAt: 9_000,
+      },
+    ]);
+    assert.equal(deduped.length, 2);
+    assert.equal(deduped[0].itemType, 'app');
+    assert.equal(deduped[0].viewedAt, 9_000);
+  });
+
+  it('classifica corretamente períodos Hoje, Ontem, Esta semana e Mais antigos', () => {
+    const now = new Date(2026, 11, 5, 14, 30, 0); // 05/12/2026 14:30 local
+    const todayMorning = new Date(2026, 11, 5, 8, 0, 0).getTime();
+    const yesterday = new Date(2026, 11, 4, 21, 0, 0).getTime();
+    const threeDaysAgo = new Date(2026, 11, 2, 12, 0, 0).getTime();
+    const tenDaysAgo = new Date(2026, 10, 25, 12, 0, 0).getTime();
+
+    assert.equal(getHistoryTimeGroup(todayMorning, now), 'hoje');
+    assert.equal(getHistoryTimeGroup(yesterday, now), 'ontem');
+    assert.equal(getHistoryTimeGroup(threeDaysAgo, now), 'semana');
+    assert.equal(getHistoryTimeGroup(tenDaysAgo, now), 'antigos');
+
+    assert.equal(matchesHistoryPeriodFilter(todayMorning, 'hoje', now), true);
+    assert.equal(matchesHistoryPeriodFilter(yesterday, 'hoje', now), false);
+    assert.equal(matchesHistoryPeriodFilter(threeDaysAgo, 'semana', now), true);
+    assert.equal(matchesHistoryPeriodFilter(tenDaysAgo, 'semana', now), false);
+    assert.equal(matchesHistoryPeriodFilter(tenDaysAgo, 'todos', now), true);
+  });
+
+  it('isola chaves de armazenamento local entre convidado e contas autenticadas', () => {
+    const guestKey = getViewHistoryStorageKey(null);
+    const userAKey = getViewHistoryStorageKey('uuid-user-a');
+    const userBKey = getViewHistoryStorageKey('uuid-user-b');
+
+    assert.notEqual(guestKey, userAKey);
+    assert.notEqual(userAKey, userBKey);
+    assert.ok(userAKey.includes('u_uuid-user-a'));
+  });
+
+  it('nunca inventa download concluído para redirecionamentos de navegador ou cliente P2P', () => {
+    const browserEntry: DownloadHistoryEntry = {
+      id: 't1',
+      taskId: 't1',
+      itemType: 'jogo',
+      itemId: '42',
+      titulo: 'Hollow Knight',
+      arquivoNome: 'HK.apk',
+      fileName: 'HK.apk',
+      method: 'direct',
+      mode: 'system-browser',
+      status: 'completed',
+      downloadedAt: 10_000,
+    };
+
+    const p2pEntry: DownloadHistoryEntry = {
+      ...browserEntry,
+      id: 't2',
+      taskId: 't2',
+      method: 'p2p',
+      mode: 'p2p-intent',
+      status: 'completed',
+    };
+
+    const errorEntry: DownloadHistoryEntry = {
+      ...browserEntry,
+      id: 't3',
+      taskId: 't3',
+      status: 'error',
+      errorMessage: 'Link inválido ou bloqueado.',
+    };
+
+    assert.equal(getRecordedDownloadStatus(browserEntry).kind, 'redirected_browser');
+    assert.equal(getRecordedDownloadStatus(p2pEntry).kind, 'sent_p2p');
+    assert.deepEqual(getRecordedDownloadStatus(errorEntry), {
+      kind: 'error',
+      errorMessage: 'Link inválido ou bloqueado.',
+    });
+  });
+
+  it('mescla downloads locais e da nuvem sem duplicar task_id e mantém ordem decrescente', () => {
+    const localTasks: DownloadTask[] = [
+      {
+        taskId: 'task-1',
+        gameId: '1',
+        titulo: 'Game A',
+        arquivoNome: 'a.apk',
+        capa_url: 'https://cdn.example.com/a.jpg',
+        versao: '1.0',
+        tamanho: '200 MB',
+        torrent_url: null,
+        webseed_url: 'https://cdn.example.com/a.apk',
+        status: 'completed',
+        mode: 'system-browser',
+        method: 'direct',
+        progress: 100,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        speedBytesPerSec: 0,
+        peers: 0,
+        fileName: 'a.apk',
+        initiatedAt: 5_000,
+        updatedAt: 5_000,
+      },
+    ];
+
+    const cloudEntries: DownloadHistoryEntry[] = [
+      {
+        id: 'cloud-1',
+        taskId: 'task-1',
+        itemType: 'jogo',
+        itemId: '1',
+        titulo: 'Game A',
+        capaUrl: 'https://cdn.example.com/a.jpg',
+        arquivoNome: 'a.apk',
+        fileName: 'a.apk',
+        versao: '1.0',
+        tamanho: '200 MB',
+        method: 'direct',
+        mode: 'system-browser',
+        status: 'completed',
+        webseedUrl: 'https://cdn.example.com/a.apk',
+        torrentUrl: null,
+        downloadedAt: 4_000,
+      },
+      {
+        id: 'cloud-2',
+        taskId: 'task-2',
+        itemType: 'jogo',
+        itemId: '2',
+        titulo: 'Game B',
+        capaUrl: 'https://cdn.example.com/b.jpg',
+        arquivoNome: 'b.apk',
+        fileName: 'b.apk',
+        versao: '2.0',
+        tamanho: '500 MB',
+        method: 'p2p',
+        mode: 'p2p-intent',
+        status: 'completed',
+        webseedUrl: null,
+        torrentUrl: 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567',
+        downloadedAt: 9_000,
+      },
+    ];
+
+    const merged = mergeDownloadHistoryEntries(cloudEntries, localTasks);
+    assert.equal(merged.length, 2);
+    assert.equal(merged[0].taskId, 'task-2');
+    assert.equal(merged[1].taskId, 'task-1');
+    assert.ok(merged[0].sourceTask);
+
+    // Isolamento de tarefas locais por usuário autenticado
+    const isolatedForOtherUser = mergeDownloadHistoryEntries(
+      [],
+      [{ ...localTasks[0], userId: 'user-a' }],
+      'user-b'
+    );
+    assert.equal(isolatedForOtherUser.length, 0);
+
+    const visibleForOwner = mergeDownloadHistoryEntries(
+      [],
+      [{ ...localTasks[0], userId: 'user-a' }],
+      'user-a'
+    );
+    assert.equal(visibleForOwner.length, 1);
+
+    // Segurança do limite de 2048 chars em capa_url enviada ao banco secundário
+    assert.equal(
+      sanitizeCloudCapaUrl('https://cdn.example.com/capa.jpg'),
+      'https://cdn.example.com/capa.jpg'
+    );
+    assert.equal(
+      sanitizeCloudCapaUrl(`data:image/png;base64,${'A'.repeat(2100)}`),
+      null
     );
   });
 });

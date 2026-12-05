@@ -123,13 +123,56 @@ export interface AppTranslations {
   };
   history: {
     title: string;
-    clearHistory: string;
+    tabsViews: string;
+    tabsDownloads: string;
+    recentActivity: string;
+    filterLabel: string;
+    filterAll: string;
+    filterToday: string;
+    filterWeek: string;
+    groupToday: string;
+    groupYesterday: string;
+    groupWeek: string;
+    groupOlder: string;
+    searchPlaceholder: string;
+    typeGame: string;
+    typeApp: string;
+    viewedAtPrefix: string;
+    downloadedAtPrefix: string;
+    emptyViewsTitle: string;
+    emptyViewsDescription: string;
     emptyTitle: string;
     emptyDescription: string;
+    emptyFilteredTitle: string;
+    emptyFilteredDescription: string;
+    clearFilters: string;
+    clearHistory: string;
+    clearModalTitle: string;
+    clearModalDescViews: string;
+    clearModalDescDownloads: string;
+    clearModalDescAll: string;
+    clearCurrentTabAction: string;
+    clearAllAction: string;
+    cancelAction: string;
+    removeEntryLabel: string;
+    openItemLabel: string;
+    unavailableInCatalog: string;
+    loadMore: string;
+    loadingMore: string;
     downloadAgain: string;
     direct: string;
     p2p: string;
     copyMagnet: string;
+    statusRedirectedBrowser: string;
+    statusSentP2P: string;
+    statusFailed: string;
+    statusCancelled: string;
+    statusPaused: string;
+    statusStarted: string;
+    syncErrorBanner: string;
+    retrySync: string;
+    recordSingular: string;
+    recordPlural: string;
   };
   settings: {
     title: string;
@@ -384,15 +427,63 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       featuredBadge: '★ DESTAQUE',
     },
     history: {
-      title: 'Histórico',
+      title: 'Seu histórico',
+      tabsViews: 'Visualizações',
+      tabsDownloads: 'Downloads',
+      recentActivity: 'Atividades recentes',
+      filterLabel: 'Filtrar',
+      filterAll: 'Todos',
+      filterToday: 'Hoje',
+      filterWeek: 'Esta semana',
+      groupToday: 'Hoje',
+      groupYesterday: 'Ontem',
+      groupWeek: 'Esta semana',
+      groupOlder: 'Mais antigos',
+      searchPlaceholder: 'Pesquisar por nome no histórico...',
+      typeGame: 'Jogo',
+      typeApp: 'Aplicativo',
+      viewedAtPrefix: 'Visualizado em',
+      downloadedAtPrefix: 'Iniciado em',
+      emptyViewsTitle: 'Suas visualizações aparecerão aqui',
+      emptyViewsDescription:
+        'Jogos e aplicativos abertos recentemente no DroidPort Store.',
+      emptyTitle: 'Seus downloads aparecerão aqui',
+      emptyDescription: 'Jogos e aplicativos baixados pelo DroidPort Store.',
+      emptyFilteredTitle: 'Nenhum registro encontrado',
+      emptyFilteredDescription:
+        'Nenhum item corresponde ao filtro de período ou à pesquisa atual.',
+      clearFilters: 'Limpar filtros',
       clearHistory: 'Limpar histórico',
-      emptyTitle: 'Nenhum item no histórico',
-      emptyDescription:
-        'Escolha qualquer jogo no catálogo e inicie um download para vê-lo registrado aqui.',
+      clearModalTitle: 'Limpar histórico?',
+      clearModalDescViews:
+        'Isso removerá todos os registros da aba Visualizações da sua conta.',
+      clearModalDescDownloads:
+        'Isso removerá todos os registros da aba Downloads da sua conta.',
+      clearModalDescAll:
+        'Isso removerá todas as visualizações e downloads salvos na sua conta.',
+      clearCurrentTabAction: 'Limpar esta aba',
+      clearAllAction: 'Limpar tudo',
+      cancelAction: 'Cancelar',
+      removeEntryLabel: 'Remover registro',
+      openItemLabel: 'Abrir página',
+      unavailableInCatalog: 'Item indisponível no catálogo atual',
+      loadMore: 'Carregar mais',
+      loadingMore: 'Carregando...',
       downloadAgain: 'Baixar novamente',
       direct: 'Direto',
       p2p: 'P2P',
       copyMagnet: 'Copiar Link Magnet',
+      statusRedirectedBrowser: 'Enviado ao navegador',
+      statusSentP2P: 'Aberto no cliente P2P',
+      statusFailed: 'Falha ao iniciar',
+      statusCancelled: 'Cancelado',
+      statusPaused: 'Pausado',
+      statusStarted: 'Iniciado',
+      syncErrorBanner:
+        'Não foi possível sincronizar o histórico da nuvem agora.',
+      retrySync: 'Tentar novamente',
+      recordSingular: 'registro',
+      recordPlural: 'registros',
     },
     settings: {
       title: 'Configurações',
@@ -653,15 +744,62 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       featuredBadge: '★ FEATURED',
     },
     history: {
-      title: 'History',
+      title: 'Your history',
+      tabsViews: 'Views',
+      tabsDownloads: 'Downloads',
+      recentActivity: 'Recent activity',
+      filterLabel: 'Filter',
+      filterAll: 'All',
+      filterToday: 'Today',
+      filterWeek: 'This week',
+      groupToday: 'Today',
+      groupYesterday: 'Yesterday',
+      groupWeek: 'This week',
+      groupOlder: 'Older',
+      searchPlaceholder: 'Search history by name...',
+      typeGame: 'Game',
+      typeApp: 'App',
+      viewedAtPrefix: 'Viewed on',
+      downloadedAtPrefix: 'Started on',
+      emptyViewsTitle: 'Your views will appear here',
+      emptyViewsDescription:
+        'Games and apps recently opened on DroidPort Store.',
+      emptyTitle: 'Your downloads will appear here',
+      emptyDescription: 'Games and apps downloaded via DroidPort Store.',
+      emptyFilteredTitle: 'No matching records',
+      emptyFilteredDescription:
+        'No items match the current period filter or search.',
+      clearFilters: 'Clear filters',
       clearHistory: 'Clear history',
-      emptyTitle: 'No history yet',
-      emptyDescription:
-        'Pick any game in the catalog and start a download to keep track of it here.',
+      clearModalTitle: 'Clear history?',
+      clearModalDescViews:
+        'This will remove all records from the Views tab for your account.',
+      clearModalDescDownloads:
+        'This will remove all records from the Downloads tab for your account.',
+      clearModalDescAll:
+        'This will remove all saved views and downloads for your account.',
+      clearCurrentTabAction: 'Clear this tab',
+      clearAllAction: 'Clear all',
+      cancelAction: 'Cancel',
+      removeEntryLabel: 'Remove record',
+      openItemLabel: 'Open page',
+      unavailableInCatalog: 'Item unavailable in current catalog',
+      loadMore: 'Load more',
+      loadingMore: 'Loading...',
       downloadAgain: 'Download again',
       direct: 'Direct',
       p2p: 'P2P',
       copyMagnet: 'Copy Magnet Link',
+      statusRedirectedBrowser: 'Sent to browser',
+      statusSentP2P: 'Opened in P2P client',
+      statusFailed: 'Failed to start',
+      statusCancelled: 'Cancelled',
+      statusPaused: 'Paused',
+      statusStarted: 'Started',
+      syncErrorBanner: 'Could not sync cloud history right now.',
+      retrySync: 'Try again',
+      recordSingular: 'record',
+      recordPlural: 'records',
     },
     settings: {
       title: 'Settings',
@@ -922,15 +1060,63 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       featuredBadge: '★ DESTACADO',
     },
     history: {
-      title: 'Historial',
-      clearHistory: 'Borrar historial',
-      emptyTitle: 'Sin elementos en el historial',
+      title: 'Tu historial',
+      tabsViews: 'Vistas',
+      tabsDownloads: 'Descargas',
+      recentActivity: 'Actividad reciente',
+      filterLabel: 'Filtrar',
+      filterAll: 'Todos',
+      filterToday: 'Hoy',
+      filterWeek: 'Esta semana',
+      groupToday: 'Hoy',
+      groupYesterday: 'Ayer',
+      groupWeek: 'Esta semana',
+      groupOlder: 'Más antiguos',
+      searchPlaceholder: 'Buscar por nombre en el historial...',
+      typeGame: 'Juego',
+      typeApp: 'Aplicación',
+      viewedAtPrefix: 'Visto el',
+      downloadedAtPrefix: 'Iniciado el',
+      emptyViewsTitle: 'Tus vistas aparecerán aquí',
+      emptyViewsDescription:
+        'Juegos y aplicaciones abiertos recientemente en DroidPort Store.',
+      emptyTitle: 'Tus descargas aparecerán aquí',
       emptyDescription:
-        'Elige cualquier juego del catálogo e inicia una descarga para verlo aquí.',
+        'Juegos y aplicaciones descargados en DroidPort Store.',
+      emptyFilteredTitle: 'Sin registros coincidentes',
+      emptyFilteredDescription:
+        'Ningún elemento coincide con el filtro o la búsqueda actual.',
+      clearFilters: 'Limpiar filtros',
+      clearHistory: 'Limpiar historial',
+      clearModalTitle: '¿Limpiar historial?',
+      clearModalDescViews:
+        'Esto eliminará todos los registros de la pestaña Vistas de tu cuenta.',
+      clearModalDescDownloads:
+        'Esto eliminará todos los registros de la pestaña Descargas de tu cuenta.',
+      clearModalDescAll:
+        'Esto eliminará todas las vistas y descargas guardadas en tu cuenta.',
+      clearCurrentTabAction: 'Limpiar esta pestaña',
+      clearAllAction: 'Limpiar todo',
+      cancelAction: 'Cancelar',
+      removeEntryLabel: 'Eliminar registro',
+      openItemLabel: 'Abrir página',
+      unavailableInCatalog: 'Elemento no disponible en el catálogo actual',
+      loadMore: 'Cargar más',
+      loadingMore: 'Cargando...',
       downloadAgain: 'Descargar de nuevo',
       direct: 'Directo',
       p2p: 'P2P',
       copyMagnet: 'Copiar enlace Magnet',
+      statusRedirectedBrowser: 'Enviado al navegador',
+      statusSentP2P: 'Abierto en cliente P2P',
+      statusFailed: 'Error al iniciar',
+      statusCancelled: 'Cancelado',
+      statusPaused: 'Pausado',
+      statusStarted: 'Iniciado',
+      syncErrorBanner: 'No se pudo sincronizar el historial en la nube.',
+      retrySync: 'Reintentar',
+      recordSingular: 'registro',
+      recordPlural: 'registros',
     },
     settings: {
       title: 'Ajustes',

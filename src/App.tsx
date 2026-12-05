@@ -19,7 +19,6 @@ import {
   Settings,
   SlidersHorizontal,
   Smartphone,
-  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -39,7 +38,7 @@ import {
   ListGameCard,
 } from './components/GameCard';
 import { GameDetailsView } from './components/GameDetailsView';
-import { ProgressView } from './components/ProgressView';
+import { HistoryView } from './components/HistoryView';
 import { SaveToCollectionModal } from './components/SaveToCollectionModal';
 import { SettingsView } from './components/SettingsView';
 import { UpdateModal, type AppUpdateInfo } from './components/UpdateModal';
@@ -68,10 +67,28 @@ import {
   renameUserCollection,
   updateUserCollectionCover,
 } from './services/userCollections';
+import {
+  clearCloudHistory,
+  clearLocalViewHistory,
+  deleteCloudDownloadHistoryItem,
+  deleteCloudViewHistoryItem,
+  fetchDownloadHistoryPage,
+  fetchViewHistoryPage,
+  HISTORY_PAGE_SIZE,
+  loadLocalViewHistory,
+  mergeDownloadHistoryEntries,
+  MissingHistorySchemaError,
+  saveLocalViewHistory,
+  sortAndDedupeViewHistory,
+  upsertCloudDownloadHistory,
+  upsertCloudViewHistory,
+  upsertLocalViewHistory,
+} from './services/userHistory';
 import type {
   AppItem,
   CategoriaColecao,
   CategoriaJogoVinculo,
+  DownloadHistoryEntry,
   DownloadMethod,
   DownloadTask,
   Jogo,
@@ -80,6 +97,7 @@ import type {
   TabId,
   UsuarioColecao,
   UsuarioColecaoJogo,
+  ViewHistoryEntry,
   ViewMode,
 } from './types/game';
 import {
@@ -267,6 +285,30 @@ export default function App() {
   >(null);
   const [showSaveToCollectionModal, setShowSaveToCollectionModal] =
     useState(false);
+
+  // Histórico pessoal (Visualizações + Downloads por usuário)
+  const [viewHistory, setViewHistory] = useState<ViewHistoryEntry[]>(() =>
+    loadLocalViewHistory(null)
+  );
+  const [cloudDownloadHistory, setCloudDownloadHistory] = useState<
+    DownloadHistoryEntry[]
+  >([]);
+  const [loadingHistoryViews, setLoadingHistoryViews] = useState(false);
+  const [loadingHistoryDownloads, setLoadingHistoryDownloads] = useState(false);
+  const [loadingMoreViews, setLoadingMoreViews] = useState(false);
+  const [loadingMoreDownloads, setLoadingMoreDownloads] = useState(false);
+  const [hasMoreHistoryViews, setHasMoreHistoryViews] = useState(false);
+  const [hasMoreHistoryDownloads, setHasMoreHistoryDownloads] = useState(false);
+  const [historySyncError, setHistorySyncError] = useState<string | null>(null);
+  const historySchemaMissingRef = useRef(false);
+  const historyLoadedForUserRef = useRef<string | null>(null);
+  const lastRecordedViewRef = useRef<{ key: string; at: number } | null>(null);
+  const cloudViewsOffsetRef = useRef(0);
+  const cloudDownloadsOffsetRef = useRef(0);
+  const pendingViewSyncRef = useRef<Map<string, Omit<ViewHistoryEntry, 'id'>>>(
+    new Map()
+  );
+  const pendingDownloadSyncRef = useRef<Map<string, DownloadTask>>(new Map());
 
   // Lê a versão real instalada no aparelho (PackageInfo.versionName no Android / APP_VERSION na web)
   useEffect(() => {
@@ -959,12 +1001,47 @@ export default function App() {
     );
   }, []);
 
-  const handleTaskUpdate = useCallback((task: DownloadTask) => {
-    setDownloads((prev) => ({
-      ...prev,
-      [task.taskId]: task,
-    }));
-  }, []);
+  const syncDownloadTaskToCloud = useCallback(
+    (task: DownloadTask) => {
+      const uid = communityUser?.id;
+      if (!uid) return;
+      if (historySchemaMissingRef.current) {
+        pendingDownloadSyncRef.current.set(task.taskId, task);
+        return;
+      }
+      void upsertCloudDownloadHistory(uid, task)
+        .then((saved) => {
+          pendingDownloadSyncRef.current.delete(task.taskId);
+          if (!saved) return;
+          setCloudDownloadHistory((prev) => [
+            saved,
+            ...prev.filter((item) => item.taskId !== saved.taskId),
+          ]);
+        })
+        .catch((err) => {
+          pendingDownloadSyncRef.current.set(task.taskId, task);
+          if (err instanceof MissingHistorySchemaError) {
+            historySchemaMissingRef.current = true;
+          }
+        });
+    },
+    [communityUser?.id]
+  );
+
+  const handleTaskUpdate = useCallback(
+    (task: DownloadTask) => {
+      const taggedTask: DownloadTask = {
+        ...task,
+        userId: task.userId ?? communityUser?.id ?? null,
+      };
+      setDownloads((prev) => ({
+        ...prev,
+        [taggedTask.taskId]: taggedTask,
+      }));
+      syncDownloadTaskToCloud(taggedTask);
+    },
+    [communityUser?.id, syncDownloadTaskToCloud]
+  );
 
   const createFileTask = useCallback(
     (jogo: Jogo, arquivo: JogoArquivo, index: number): DownloadTask => {
@@ -988,7 +1065,7 @@ export default function App() {
         tamanho,
         torrent_url: arquivo.torrent_url ?? null,
         webseed_url: arquivo.url || null,
-        status: 'completed',
+        status: 'starting',
         mode: 'system-browser',
         method: 'direct',
         progress: 0,
@@ -1001,9 +1078,10 @@ export default function App() {
         errorMessage: undefined,
         initiatedAt: now,
         updatedAt: now,
+        userId: communityUser?.id ?? null,
       };
     },
-    []
+    [communityUser?.id]
   );
 
   const createP2PTask = useCallback(
@@ -1041,9 +1119,10 @@ export default function App() {
         errorMessage: undefined,
         initiatedAt: now,
         updatedAt: now,
+        userId: communityUser?.id ?? null,
       };
     },
-    []
+    [communityUser?.id]
   );
 
   const handleStartFileDownload = useCallback(
@@ -1055,10 +1134,12 @@ export default function App() {
         ...prev,
         [task.taskId]: task,
       }));
+      void saveDownloadTask(task);
+      syncDownloadTaskToCloud(task);
 
       void restartCleanDownload(task, handleTaskUpdate);
     },
-    [createFileTask, handleTaskUpdate]
+    [createFileTask, handleTaskUpdate, syncDownloadTaskToCloud]
   );
 
   const handleStartP2PDownload = useCallback(
@@ -1067,16 +1148,25 @@ export default function App() {
       const torrentUrl = arquivo.torrent_url?.trim();
       if (!torrentUrl) return;
 
-      openP2PIntent(torrentUrl);
+      const opened = openP2PIntent(torrentUrl);
 
-      const task = createP2PTask(jogo, arquivo, index);
+      const baseTask = createP2PTask(jogo, arquivo, index);
+      const task: DownloadTask = opened
+        ? baseTask
+        : {
+            ...baseTask,
+            status: 'error',
+            errorMessage: 'Não foi possível abrir o link P2P com segurança.',
+          };
+
       setDownloads((prev) => ({
         ...prev,
         [task.taskId]: task,
       }));
       void saveDownloadTask(task);
+      syncDownloadTaskToCloud(task);
     },
-    [createP2PTask]
+    [createP2PTask, syncDownloadTaskToCloud]
   );
 
   const handleDownloadAll = useCallback(
@@ -1099,10 +1189,12 @@ export default function App() {
       });
 
       for (const task of tasks) {
+        void saveDownloadTask(task);
+        syncDownloadTaskToCloud(task);
         void restartCleanDownload(task, handleTaskUpdate);
       }
     },
-    [createFileTask, handleTaskUpdate]
+    [createFileTask, handleTaskUpdate, syncDownloadTaskToCloud]
   );
 
   const handleRetryDownload = useCallback(
@@ -1115,48 +1207,96 @@ export default function App() {
         const torrentUrl = task.torrent_url?.trim();
         if (!torrentUrl) return;
 
-        openP2PIntent(torrentUrl);
+        const opened = openP2PIntent(torrentUrl);
 
         const now = Date.now();
         const updatedTask: DownloadTask = {
           ...task,
-          status: 'completed',
+          status: opened ? 'completed' : 'error',
           mode: 'p2p-intent',
           method: 'p2p',
+          errorMessage: opened
+            ? undefined
+            : 'Não foi possível abrir o link P2P com segurança.',
           initiatedAt: now,
           updatedAt: now,
+          userId: communityUser?.id ?? task.userId ?? null,
         };
         setDownloads((prev) => ({
           ...prev,
           [updatedTask.taskId]: updatedTask,
         }));
         void saveDownloadTask(updatedTask);
+        syncDownloadTaskToCloud(updatedTask);
         return;
       }
 
+      const now = Date.now();
       const directTask: DownloadTask = {
         ...task,
+        status: 'starting',
         mode: 'system-browser',
         method: 'direct',
+        errorMessage: undefined,
+        initiatedAt: now,
+        updatedAt: now,
+        userId: communityUser?.id ?? task.userId ?? null,
       };
+      setDownloads((prev) => ({
+        ...prev,
+        [directTask.taskId]: directTask,
+      }));
+      void saveDownloadTask(directTask);
+      syncDownloadTaskToCloud(directTask);
       void restartCleanDownload(directTask, handleTaskUpdate);
     },
-    [handleTaskUpdate]
+    [communityUser?.id, handleTaskUpdate, syncDownloadTaskToCloud]
   );
 
-  const handleRemoveFinished = useCallback((taskId: string) => {
-    void deleteDownloadTask(taskId);
-    setDownloads((prev) => {
-      const next = { ...prev };
-      delete next[taskId];
-      return next;
-    });
-  }, []);
+  const handleRemoveFinished = useCallback(
+    async (taskId: string) => {
+      pendingDownloadSyncRef.current.delete(taskId);
+      await deleteDownloadTask(taskId);
+      setDownloads((prev) => {
+        const next = { ...prev };
+        delete next[taskId];
+        return next;
+      });
+      setCloudDownloadHistory((prev) =>
+        prev.filter((item) => item.taskId !== taskId)
+      );
+      if (communityUser?.id && !historySchemaMissingRef.current) {
+        try {
+          await deleteCloudDownloadHistoryItem(communityUser.id, taskId);
+        } catch (err) {
+          if (err instanceof MissingHistorySchemaError) {
+            historySchemaMissingRef.current = true;
+          }
+          setHistorySyncError(
+            err instanceof Error
+              ? err.message
+              : 'Não foi possível remover o registro na nuvem.'
+          );
+        }
+      }
+    },
+    [communityUser?.id]
+  );
 
   const handleClearCache = useCallback(async () => {
+    pendingDownloadSyncRef.current.clear();
     await clearAllDownloadCache();
     setDownloads({});
-  }, []);
+    setCloudDownloadHistory([]);
+    cloudDownloadsOffsetRef.current = 0;
+    if (communityUser?.id && !historySchemaMissingRef.current) {
+      try {
+        await clearCloudHistory(communityUser.id, 'downloads');
+      } catch {
+        // Non-fatal if offline or migration pending
+      }
+    }
+  }, [communityUser?.id]);
 
   const handleClearFavorites = useCallback(() => {
     setFavorites([]);
@@ -1362,6 +1502,347 @@ export default function App() {
     [userCollections, userCollectionItems, jogosById]
   );
 
+  // Recarrega histórico local isolado por conta sempre que o usuário mudar
+  useEffect(() => {
+    const uid = communityUser?.id ?? null;
+    historySchemaMissingRef.current = false;
+    historyLoadedForUserRef.current = null;
+    cloudViewsOffsetRef.current = 0;
+    cloudDownloadsOffsetRef.current = 0;
+    pendingViewSyncRef.current.clear();
+    pendingDownloadSyncRef.current.clear();
+    setHistorySyncError(null);
+    setHasMoreHistoryViews(false);
+    setHasMoreHistoryDownloads(false);
+    setCloudDownloadHistory([]);
+    setViewHistory(loadLocalViewHistory(uid));
+  }, [communityUser?.id]);
+
+  const loadCloudHistoryInitial = useCallback(
+    async (force = false) => {
+      const uid = communityUser?.id;
+      if (!uid) return;
+      if (!force && historyLoadedForUserRef.current === uid) return;
+
+      const fetchStartedAt = Date.now();
+      setLoadingHistoryViews(true);
+      setLoadingHistoryDownloads(true);
+      setHistorySyncError(null);
+
+      try {
+        // Flush any views/downloads queued offline or before session hydration
+        const pendingViews = Array.from(pendingViewSyncRef.current.entries());
+        const flushedViews: ViewHistoryEntry[] = [];
+        for (const [key, item] of pendingViews) {
+          const saved = await upsertCloudViewHistory(uid, item);
+          pendingViewSyncRef.current.delete(key);
+          if (saved) flushedViews.push(saved);
+        }
+
+        const pendingDownloads = Array.from(
+          pendingDownloadSyncRef.current.entries()
+        );
+        const flushedDownloads: DownloadHistoryEntry[] = [];
+        for (const [taskId, task] of pendingDownloads) {
+          const saved = await upsertCloudDownloadHistory(uid, task);
+          pendingDownloadSyncRef.current.delete(taskId);
+          if (saved) flushedDownloads.push(saved);
+        }
+
+        const [viewsRes, downloadsRes] = await Promise.all([
+          fetchViewHistoryPage(uid, 0, HISTORY_PAGE_SIZE),
+          fetchDownloadHistoryPage(uid, 0, HISTORY_PAGE_SIZE),
+        ]);
+
+        historyLoadedForUserRef.current = uid;
+        historySchemaMissingRef.current = false;
+        cloudViewsOffsetRef.current = viewsRes.entries.length;
+        cloudDownloadsOffsetRef.current = downloadsRes.entries.length;
+
+        setViewHistory((prevLocal) => {
+          const inFlightLocal = prevLocal.filter(
+            (item) => item.viewedAt >= fetchStartedAt
+          );
+          const merged = sortAndDedupeViewHistory([
+            ...inFlightLocal,
+            ...flushedViews,
+            ...viewsRes.entries,
+          ]);
+          saveLocalViewHistory(uid, merged);
+          return merged;
+        });
+        setHasMoreHistoryViews(viewsRes.hasMore);
+
+        const cloudDownloadMap = new Map<string, DownloadHistoryEntry>();
+        for (const item of [...flushedDownloads, ...downloadsRes.entries]) {
+          if (!cloudDownloadMap.has(item.taskId)) {
+            cloudDownloadMap.set(item.taskId, item);
+          }
+        }
+        setCloudDownloadHistory(
+          Array.from(cloudDownloadMap.values()).sort(
+            (a, b) => b.downloadedAt - a.downloadedAt
+          )
+        );
+        setHasMoreHistoryDownloads(downloadsRes.hasMore);
+      } catch (err) {
+        if (err instanceof MissingHistorySchemaError) {
+          historySchemaMissingRef.current = true;
+          setHistorySyncError(err.message);
+        } else {
+          setHistorySyncError(
+            err instanceof Error
+              ? err.message
+              : 'Não foi possível sincronizar o histórico.'
+          );
+        }
+      } finally {
+        setLoadingHistoryViews(false);
+        setLoadingHistoryDownloads(false);
+      }
+    },
+    [communityUser?.id]
+  );
+
+  // Carrega histórico na nuvem apenas ao abrir a aba Histórico (evita consultas desnecessárias)
+  useEffect(() => {
+    if (activeTab === 'historico' && communityUser?.id) {
+      void loadCloudHistoryInitial(false);
+    }
+  }, [activeTab, communityUser?.id, loadCloudHistoryInitial]);
+
+  const handleLoadMoreHistoryViews = useCallback(async () => {
+    const uid = communityUser?.id;
+    if (!uid || loadingMoreViews || !hasMoreHistoryViews) return;
+    setLoadingMoreViews(true);
+    try {
+      const res = await fetchViewHistoryPage(
+        uid,
+        cloudViewsOffsetRef.current,
+        HISTORY_PAGE_SIZE
+      );
+      cloudViewsOffsetRef.current += res.entries.length;
+      setViewHistory((prev) => {
+        const merged = sortAndDedupeViewHistory([...prev, ...res.entries]);
+        saveLocalViewHistory(uid, merged);
+        return merged;
+      });
+      setHasMoreHistoryViews(res.hasMore);
+    } catch (err) {
+      setHistorySyncError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível carregar mais visualizações.'
+      );
+    } finally {
+      setLoadingMoreViews(false);
+    }
+  }, [communityUser?.id, hasMoreHistoryViews, loadingMoreViews]);
+
+  const handleLoadMoreHistoryDownloads = useCallback(async () => {
+    const uid = communityUser?.id;
+    if (!uid || loadingMoreDownloads || !hasMoreHistoryDownloads) return;
+    setLoadingMoreDownloads(true);
+    try {
+      const res = await fetchDownloadHistoryPage(
+        uid,
+        cloudDownloadsOffsetRef.current,
+        HISTORY_PAGE_SIZE
+      );
+      cloudDownloadsOffsetRef.current += res.entries.length;
+      setCloudDownloadHistory((prev) => {
+        const existingIds = new Set(prev.map((item) => item.taskId));
+        const next = [...prev];
+        for (const entry of res.entries) {
+          if (!existingIds.has(entry.taskId)) {
+            next.push(entry);
+          }
+        }
+        return next;
+      });
+      setHasMoreHistoryDownloads(res.hasMore);
+    } catch (err) {
+      setHistorySyncError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível carregar mais downloads.'
+      );
+    } finally {
+      setLoadingMoreDownloads(false);
+    }
+  }, [communityUser?.id, hasMoreHistoryDownloads, loadingMoreDownloads]);
+
+  const recordItemView = useCallback(
+    (entry: Omit<ViewHistoryEntry, 'id' | 'viewedAt'>) => {
+      const now = Date.now();
+      const dedupeKey = `${entry.itemType}::${entry.itemId}`;
+      const last = lastRecordedViewRef.current;
+      if (last && last.key === dedupeKey && now - last.at < 1200) {
+        return;
+      }
+      lastRecordedViewRef.current = { key: dedupeKey, at: now };
+
+      const uid = communityUser?.id ?? null;
+      const viewPayload: Omit<ViewHistoryEntry, 'id'> = {
+        ...entry,
+        viewedAt: now,
+      };
+
+      setViewHistory((prev) => {
+        const updated = upsertLocalViewHistory(prev, viewPayload);
+        saveLocalViewHistory(uid, updated);
+        return updated;
+      });
+
+      if (uid) {
+        if (historySchemaMissingRef.current) {
+          pendingViewSyncRef.current.set(dedupeKey, viewPayload);
+          return;
+        }
+        void upsertCloudViewHistory(uid, viewPayload)
+          .then(() => {
+            pendingViewSyncRef.current.delete(dedupeKey);
+          })
+          .catch((err) => {
+            pendingViewSyncRef.current.set(dedupeKey, viewPayload);
+            if (err instanceof MissingHistorySchemaError) {
+              historySchemaMissingRef.current = true;
+            }
+          });
+      }
+    },
+    [communityUser?.id]
+  );
+
+  // Registra visualização ao abrir página de um Jogo
+  useEffect(() => {
+    if (!selectedGame) return;
+    recordItemView({
+      itemType: 'jogo',
+      itemId: String(selectedGame.id),
+      titulo: selectedGame.titulo,
+      capaUrl: selectedGame.capa_url,
+      categoria: selectedGame.categoria,
+    });
+  }, [selectedGame, recordItemView]);
+
+  // Registra visualização ao abrir página de um Aplicativo
+  useEffect(() => {
+    if (!selectedApp) return;
+    recordItemView({
+      itemType: 'app',
+      itemId: String(selectedApp.id),
+      titulo: selectedApp.nome,
+      capaUrl: selectedApp.icone_url || null,
+      categoria: selectedApp.categoria || null,
+    });
+  }, [selectedApp, recordItemView]);
+
+  const handleOpenViewedItem = useCallback(
+    (entry: ViewHistoryEntry): boolean => {
+      if (entry.itemType === 'jogo') {
+        const found = jogosById.get(entry.itemId);
+        if (!found) return false;
+        setSelectedGame(found);
+        return true;
+      }
+      const foundApp = apps.find((a) => String(a.id) === entry.itemId);
+      if (!foundApp) return false;
+      setSelectedApp(foundApp);
+      return true;
+    },
+    [apps, jogosById]
+  );
+
+  const handleOpenHistoryGameById = useCallback(
+    (gameId: string): boolean => {
+      const found = jogosById.get(String(gameId));
+      if (!found) return false;
+      setSelectedGame(found);
+      return true;
+    },
+    [jogosById]
+  );
+
+  const handleRemoveViewEntry = useCallback(
+    async (entry: ViewHistoryEntry) => {
+      const uid = communityUser?.id ?? null;
+      const dedupeKey = `${entry.itemType}::${entry.itemId}`;
+      pendingViewSyncRef.current.delete(dedupeKey);
+      setViewHistory((prev) => {
+        const next = prev.filter(
+          (item) =>
+            !(
+              item.itemType === entry.itemType && item.itemId === entry.itemId
+            )
+        );
+        saveLocalViewHistory(uid, next);
+        return next;
+      });
+      if (uid && !historySchemaMissingRef.current) {
+        try {
+          await deleteCloudViewHistoryItem(uid, entry.itemType, entry.itemId);
+        } catch (err) {
+          if (err instanceof MissingHistorySchemaError) {
+            historySchemaMissingRef.current = true;
+          }
+          setHistorySyncError(
+            err instanceof Error
+              ? err.message
+              : 'Não foi possível remover o registro na nuvem.'
+          );
+        }
+      }
+    },
+    [communityUser?.id]
+  );
+
+  const handleRemoveDownloadEntry = useCallback(
+    async (entry: DownloadHistoryEntry) => {
+      await handleRemoveFinished(entry.taskId);
+    },
+    [handleRemoveFinished]
+  );
+
+  const handleClearHistoryScope = useCallback(
+    async (scope: 'visualizacoes' | 'downloads' | 'all') => {
+      const uid = communityUser?.id ?? null;
+
+      if (scope === 'visualizacoes' || scope === 'all') {
+        pendingViewSyncRef.current.clear();
+        setViewHistory([]);
+        clearLocalViewHistory(uid);
+        setHasMoreHistoryViews(false);
+        cloudViewsOffsetRef.current = 0;
+      }
+
+      if (scope === 'downloads' || scope === 'all') {
+        pendingDownloadSyncRef.current.clear();
+        await clearAllDownloadCache();
+        setDownloads({});
+        setCloudDownloadHistory([]);
+        setHasMoreHistoryDownloads(false);
+        cloudDownloadsOffsetRef.current = 0;
+      }
+
+      if (uid && !historySchemaMissingRef.current) {
+        try {
+          await clearCloudHistory(uid, scope);
+        } catch (err) {
+          if (err instanceof MissingHistorySchemaError) {
+            historySchemaMissingRef.current = true;
+          }
+          setHistorySyncError(
+            err instanceof Error
+              ? err.message
+              : 'Não foi possível limpar o histórico na nuvem.'
+          );
+        }
+      }
+    },
+    [communityUser?.id]
+  );
+
   const handleCreateUserCollection = useCallback(
     async (
       name: string,
@@ -1504,6 +1985,14 @@ export default function App() {
   const downloadList = useMemo(() => {
     return Object.values(downloads).sort((a, b) => b.updatedAt - a.updatedAt);
   }, [downloads]);
+
+  const mergedDownloadHistory = useMemo(() => {
+    return mergeDownloadHistoryEntries(
+      communityUser?.id ? cloudDownloadHistory : [],
+      downloadList,
+      communityUser?.id ?? null
+    );
+  }, [cloudDownloadHistory, communityUser?.id, downloadList]);
 
   // App Details View Overlay
   if (selectedApp) {
@@ -2169,12 +2658,19 @@ export default function App() {
                       key={app.id}
                       app={app}
                       onSelect={setSelectedApp}
-                      onQuickOpen={(item) =>
+                      onQuickOpen={(item) => {
+                        recordItemView({
+                          itemType: 'app',
+                          itemId: String(item.id),
+                          titulo: item.nome,
+                          capaUrl: item.icone_url || null,
+                          categoria: item.categoria || null,
+                        });
                         void openAppLinkExternally(
                           item.link_url,
                           detectAppLinkType(item)
-                        )
-                      }
+                        );
+                      }}
                     />
                   ))}
                 </div>
@@ -2185,12 +2681,19 @@ export default function App() {
                       key={app.id}
                       app={app}
                       onSelect={setSelectedApp}
-                      onQuickOpen={(item) =>
+                      onQuickOpen={(item) => {
+                        recordItemView({
+                          itemType: 'app',
+                          itemId: String(item.id),
+                          titulo: item.nome,
+                          capaUrl: item.icone_url || null,
+                          categoria: item.categoria || null,
+                        });
                         void openAppLinkExternally(
                           item.link_url,
                           detectAppLinkType(item)
-                        )
-                      }
+                        );
+                      }}
                     />
                   ))}
                 </div>
@@ -2248,30 +2751,26 @@ export default function App() {
 
         {/* Tab: Histórico */}
         {activeTab === 'historico' && (
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base sm:text-lg font-bold text-[#111827] dark:text-white">
-                {t.history.title} ({downloadList.length})
-              </h2>
-
-              {downloadList.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void handleClearCache()}
-                  className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-[#1B1924] purple:bg-[#20143A] border border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] hover:border-rose-500/40 text-xs font-semibold text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] hover:text-[#111827] dark:hover:text-white inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>{t.history.clearHistory}</span>
-                </button>
-              )}
-            </div>
-
-            <ProgressView
-              tasks={downloadList}
-              onRetry={handleRetryDownload}
-              onRemoveFinished={handleRemoveFinished}
-            />
-          </section>
+          <HistoryView
+            viewEntries={viewHistory}
+            downloadEntries={mergedDownloadHistory}
+            loadingViews={loadingHistoryViews}
+            loadingDownloads={loadingHistoryDownloads}
+            loadingMoreViews={loadingMoreViews}
+            loadingMoreDownloads={loadingMoreDownloads}
+            hasMoreViews={hasMoreHistoryViews}
+            hasMoreDownloads={hasMoreHistoryDownloads}
+            syncError={historySyncError}
+            onRetrySync={() => void loadCloudHistoryInitial(true)}
+            onLoadMoreViews={() => void handleLoadMoreHistoryViews()}
+            onLoadMoreDownloads={() => void handleLoadMoreHistoryDownloads()}
+            onOpenViewEntry={handleOpenViewedItem}
+            onOpenGameById={handleOpenHistoryGameById}
+            onRemoveViewEntry={handleRemoveViewEntry}
+            onRemoveDownloadEntry={handleRemoveDownloadEntry}
+            onRetryDownload={handleRetryDownload}
+            onClearHistory={handleClearHistoryScope}
+          />
         )}
 
         {/* Tab: Configurações */}
