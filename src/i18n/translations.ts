@@ -58,6 +58,48 @@ export interface AppTranslations {
     emptyGames: string;
     backToCategories: string;
   };
+  userCollections: {
+    sectionTitle: string;
+    newCollection: string;
+    createTitle: string;
+    renameTitle: string;
+    deleteTitle: string;
+    deleteConfirm: string;
+    deleteNotice: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    suggestionsLabel: string;
+    suggestions: string[];
+    addGamesBtn: string;
+    addGamesTitle: string;
+    searchCatalogPlaceholder: string;
+    noCatalogMatches: string;
+    chooseCoverBtn: string;
+    chooseCoverTitle: string;
+    automaticCover: string;
+    automaticCoverDesc: string;
+    renameAction: string;
+    deleteAction: string;
+    createAction: string;
+    saveAction: string;
+    cancelAction: string;
+    backToFavorites: string;
+    emptyCollectionsTitle: string;
+    emptyCollectionsDesc: string;
+    emptyCollectionGames: string;
+    removeFromCollection: string;
+    addedBadge: string;
+    saveToCollectionTitle: string;
+    saveToCollectionDesc: string;
+    quickCreateAndAdd: string;
+    signInPromptTitle: string;
+    signInPromptDesc: string;
+    signInBtn: string;
+    schemaMissingTitle: string;
+    schemaMissingDesc: string;
+    selectInitialGames: string;
+    selectedCount: string;
+  };
   catalog: {
     searchPlaceholder: string;
     filters: string;
@@ -266,6 +308,58 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       emptyFilter: 'Nenhuma categoria encontrada para essa busca.',
       emptyGames: 'Nenhum jogo adicionado a esta categoria ainda.',
       backToCategories: 'Voltar para Categoria',
+    },
+    userCollections: {
+      sectionTitle: 'Minhas Coleções',
+      newCollection: 'Nova coleção',
+      createTitle: 'Criar coleção personalizada',
+      renameTitle: 'Renomear coleção',
+      deleteTitle: 'Excluir coleção',
+      deleteConfirm: 'Tem certeza que deseja excluir esta coleção?',
+      deleteNotice:
+        'Os jogos originais do catálogo e seus favoritos não serão alterados.',
+      nameLabel: 'Nome da coleção',
+      namePlaceholder: 'Ex: Quero jogar, Jogos zerados, Meus RPGs...',
+      suggestionsLabel: 'Sugestões rápidas',
+      suggestions: [
+        'Quero jogar',
+        'Jogos zerados',
+        'Meus RPGs',
+        'Jogos favoritos',
+        'Minha lista de desejos',
+      ],
+      addGamesBtn: 'Adicionar jogos',
+      addGamesTitle: 'Adicionar jogos do catálogo',
+      searchCatalogPlaceholder: 'Buscar jogos do catálogo...',
+      noCatalogMatches: 'Nenhum jogo encontrado para essa busca.',
+      chooseCoverBtn: 'Capa',
+      chooseCoverTitle: 'Escolher capa da coleção',
+      automaticCover: 'Capa automática',
+      automaticCoverDesc: 'Usa a capa do primeiro jogo adicionado na coleção',
+      renameAction: 'Renomear',
+      deleteAction: 'Excluir',
+      createAction: 'Criar coleção',
+      saveAction: 'Salvar',
+      cancelAction: 'Cancelar',
+      backToFavorites: 'Voltar para Favoritos',
+      emptyCollectionsTitle: 'Você ainda não criou nenhuma coleção',
+      emptyCollectionsDesc:
+        'Organize sua biblioteca em listas como "Quero jogar", "Jogos zerados" ou "Meus RPGs".',
+      emptyCollectionGames: 'Nenhum jogo adicionado a esta coleção ainda.',
+      removeFromCollection: 'Remover da coleção',
+      addedBadge: 'Adicionado',
+      saveToCollectionTitle: 'Salvar em coleção',
+      saveToCollectionDesc: 'Escolha em quais coleções incluir este jogo.',
+      quickCreateAndAdd: 'Criar nova coleção com este jogo',
+      signInPromptTitle: 'Entre para salvar suas coleções',
+      signInPromptDesc:
+        'Conecte sua conta Google para criar e sincronizar suas coleções pessoais na sua biblioteca.',
+      signInBtn: 'Entrar com Google',
+      schemaMissingTitle: 'Configuração de coleções pendente no banco',
+      schemaMissingDesc:
+        'Execute a migração SQL de coleções personalizadas no Supabase para ativar o salvamento na nuvem.',
+      selectInitialGames: 'Adicionar jogos agora (opcional)',
+      selectedCount: 'selecionado(s)',
     },
     catalog: {
       searchPlaceholder: 'Pesquisar jogos...',
@@ -484,6 +578,58 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       emptyGames: 'No games added to this category yet.',
       backToCategories: 'Back to Category',
     },
+    userCollections: {
+      sectionTitle: 'My Collections',
+      newCollection: 'New collection',
+      createTitle: 'Create custom collection',
+      renameTitle: 'Rename collection',
+      deleteTitle: 'Delete collection',
+      deleteConfirm: 'Are you sure you want to delete this collection?',
+      deleteNotice:
+        'Original catalog games and your favorites will remain untouched.',
+      nameLabel: 'Collection name',
+      namePlaceholder: 'e.g. Want to play, Beaten games, My RPGs...',
+      suggestionsLabel: 'Quick suggestions',
+      suggestions: [
+        'Want to play',
+        'Beaten games',
+        'My RPGs',
+        'Favorite games',
+        'My wishlist',
+      ],
+      addGamesBtn: 'Add games',
+      addGamesTitle: 'Add games from catalog',
+      searchCatalogPlaceholder: 'Search catalog games...',
+      noCatalogMatches: 'No games found for this search.',
+      chooseCoverBtn: 'Cover',
+      chooseCoverTitle: 'Choose collection cover',
+      automaticCover: 'Automatic cover',
+      automaticCoverDesc: 'Uses the cover of the first game in this collection',
+      renameAction: 'Rename',
+      deleteAction: 'Delete',
+      createAction: 'Create collection',
+      saveAction: 'Save',
+      cancelAction: 'Cancel',
+      backToFavorites: 'Back to Favorites',
+      emptyCollectionsTitle: 'You have not created any collections yet',
+      emptyCollectionsDesc:
+        'Organize your personal library into lists like "Want to play", "Beaten games", or "My RPGs".',
+      emptyCollectionGames: 'No games added to this collection yet.',
+      removeFromCollection: 'Remove from collection',
+      addedBadge: 'Added',
+      saveToCollectionTitle: 'Save to collection',
+      saveToCollectionDesc: 'Choose which collections include this game.',
+      quickCreateAndAdd: 'Create new collection with this game',
+      signInPromptTitle: 'Sign in to save your collections',
+      signInPromptDesc:
+        'Connect your Google account to create and sync personal collections in your library.',
+      signInBtn: 'Sign in with Google',
+      schemaMissingTitle: 'Collections database setup pending',
+      schemaMissingDesc:
+        'Run the custom collections SQL migration in Supabase to enable cloud saving.',
+      selectInitialGames: 'Add games now (optional)',
+      selectedCount: 'selected',
+    },
     catalog: {
       searchPlaceholder: 'Search games...',
       filters: 'Filters',
@@ -700,6 +846,58 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       emptyFilter: 'No se encontraron categorías para esa búsqueda.',
       emptyGames: 'Aún no hay juegos añadidos en esta categoría.',
       backToCategories: 'Volver a Categoría',
+    },
+    userCollections: {
+      sectionTitle: 'Mis Colecciones',
+      newCollection: 'Nueva colección',
+      createTitle: 'Crear colección personalizada',
+      renameTitle: 'Renombrar colección',
+      deleteTitle: 'Eliminar colección',
+      deleteConfirm: '¿Estás seguro de que quieres eliminar esta colección?',
+      deleteNotice:
+        'Los juegos originales del catálogo y tus favoritos no se verán afectados.',
+      nameLabel: 'Nombre de la colección',
+      namePlaceholder: 'Ej: Quiero jugar, Completados, Mis RPGs...',
+      suggestionsLabel: 'Sugerencias rápidas',
+      suggestions: [
+        'Quiero jugar',
+        'Juegos completados',
+        'Mis RPGs',
+        'Juegos favoritos',
+        'Mi lista de deseos',
+      ],
+      addGamesBtn: 'Añadir juegos',
+      addGamesTitle: 'Añadir juegos del catálogo',
+      searchCatalogPlaceholder: 'Buscar juegos del catálogo...',
+      noCatalogMatches: 'No se encontraron juegos para esa búsqueda.',
+      chooseCoverBtn: 'Portada',
+      chooseCoverTitle: 'Elegir portada de la colección',
+      automaticCover: 'Portada automática',
+      automaticCoverDesc: 'Usa la portada del primer juego en la colección',
+      renameAction: 'Renombrar',
+      deleteAction: 'Eliminar',
+      createAction: 'Crear colección',
+      saveAction: 'Guardar',
+      cancelAction: 'Cancelar',
+      backToFavorites: 'Volver a Favoritos',
+      emptyCollectionsTitle: 'Aún no has creado ninguna colección',
+      emptyCollectionsDesc:
+        'Organiza tu biblioteca personal en listas como "Quiero jugar", "Juegos completados" o "Mis RPGs".',
+      emptyCollectionGames: 'Aún no hay juegos en esta colección.',
+      removeFromCollection: 'Quitar de la colección',
+      addedBadge: 'Añadido',
+      saveToCollectionTitle: 'Guardar en colección',
+      saveToCollectionDesc: 'Elige en qué colecciones incluir este juego.',
+      quickCreateAndAdd: 'Crear nueva colección con este juego',
+      signInPromptTitle: 'Inicia sesión para guardar tus colecciones',
+      signInPromptDesc:
+        'Conecta tu cuenta de Google para crear y sincronizar colecciones personales en tu biblioteca.',
+      signInBtn: 'Entrar con Google',
+      schemaMissingTitle: 'Configuración de colecciones pendiente',
+      schemaMissingDesc:
+        'Ejecuta la migración SQL de colecciones personalizadas en Supabase para habilitar el guardado.',
+      selectInitialGames: 'Añadir juegos ahora (opcional)',
+      selectedCount: 'seleccionado(s)',
     },
     catalog: {
       searchPlaceholder: 'Buscar juegos...',

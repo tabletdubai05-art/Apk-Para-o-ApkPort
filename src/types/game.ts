@@ -142,3 +142,27 @@ export interface RelatoDesempenho {
   tags: string[];
   created_at: string;
 }
+
+export interface UsuarioColecao {
+  id: string;
+  user_id: string;
+  nome: string;
+  capa_jogo_id?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface UsuarioColecaoJogo {
+  id: string;
+  colecao_id: string;
+  user_id: string;
+  jogo_id: string;
+  created_at: string;
+}
+
+export interface ResolvedUserCollection {
+  colecao: UsuarioColecao;
+  games: Jogo[];
+  coverUrl: string;
+}
+

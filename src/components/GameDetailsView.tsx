@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   FileArchive,
+  FolderHeart,
   Heart,
   Info,
   PlayCircle,
@@ -42,11 +43,13 @@ import { MediaGallery } from './MediaGallery';
 interface GameDetailsViewProps {
   jogo: Jogo;
   isFavorite: boolean;
+  isInAnyUserCollection?: boolean;
   downloads: Record<string, DownloadTask>;
   autoOpenReportModal?: boolean;
   onConsumeAutoOpenReport?: () => void;
   onBack: () => void;
   onToggleFavorite: (id: string) => void;
+  onOpenSaveToCollection?: () => void;
   onStartFileDownload: (jogo: Jogo, arquivo: JogoArquivo, index: number) => void;
   onStartP2PDownload: (jogo: Jogo, arquivo: JogoArquivo, index: number) => void;
   onDownloadAll: (jogo: Jogo, arquivos: JogoArquivo[]) => void;
@@ -56,11 +59,13 @@ interface GameDetailsViewProps {
 export function GameDetailsView({
   jogo,
   isFavorite,
+  isInAnyUserCollection = false,
   downloads,
   autoOpenReportModal = false,
   onConsumeAutoOpenReport,
   onBack,
   onToggleFavorite,
+  onOpenSaveToCollection,
   onStartFileDownload,
   onStartP2PDownload,
   onDownloadAll,
@@ -107,22 +112,40 @@ export function GameDetailsView({
             {jogo.titulo}
           </h2>
 
-          <button
-            type="button"
-            onClick={() => onToggleFavorite(gameId)}
-            aria-label={
-              isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'
-            }
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#F4F5F9] dark:bg-[#1B1924] purple:bg-[#20143A] border border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] hover:border-[#6366F1]/50 purple:hover:border-[#A855F7]/60 transition-colors"
-          >
-            <Heart
-              className={`w-5 h-5 ${
-                isFavorite
-                  ? 'fill-rose-500 text-rose-500'
-                  : 'text-[#525866] dark:text-white/85 purple:text-[#DDD6FE]'
-              }`}
-            />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenSaveToCollection && (
+              <button
+                type="button"
+                onClick={onOpenSaveToCollection}
+                aria-label={t.userCollections.saveToCollectionTitle}
+                title={t.userCollections.saveToCollectionTitle}
+                className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border transition-colors ${
+                  isInAnyUserCollection
+                    ? 'bg-[#6366F1]/12 dark:bg-[#6366F1]/20 purple:bg-[#9333EA]/25 border-[#6366F1]/60 purple:border-[#C084FC] text-[#6366F1] dark:text-[#A5B4FC] purple:text-[#D8B4FE]'
+                    : 'bg-[#F4F5F9] dark:bg-[#1B1924] purple:bg-[#20143A] border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] text-[#525866] dark:text-white/85 purple:text-[#DDD6FE] hover:border-[#6366F1]/50 purple:hover:border-[#A855F7]/60'
+                }`}
+              >
+                <FolderHeart className="w-5 h-5" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(gameId)}
+              aria-label={
+                isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'
+              }
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#F4F5F9] dark:bg-[#1B1924] purple:bg-[#20143A] border border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] hover:border-[#6366F1]/50 purple:hover:border-[#A855F7]/60 transition-colors"
+            >
+              <Heart
+                className={`w-5 h-5 ${
+                  isFavorite
+                    ? 'fill-rose-500 text-rose-500'
+                    : 'text-[#525866] dark:text-white/85 purple:text-[#DDD6FE]'
+                }`}
+              />
+            </button>
+          </div>
         </div>
       </header>
 

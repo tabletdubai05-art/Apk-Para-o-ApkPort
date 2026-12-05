@@ -40,7 +40,16 @@ import {
   isGameCompatibleWithInstalledVersion,
   isRemoteVersionGreater,
 } from '../src/utils/versioning';
-import type { Jogo } from '../src/types/game';
+import {
+  buildResolvedUserCollections,
+  resolveUserCollectionCover,
+  sanitizeCollectionName,
+} from '../src/services/userCollections';
+import type {
+  Jogo,
+  UsuarioColecao,
+  UsuarioColecaoJogo,
+} from '../src/types/game';
 
 describe('urlSecurity — Proteção de URLs, APK Updates, Archive.org, Magnet & Intents', () => {
   it('bloqueia esquemas perigosos (javascript:, file:, data:, intent:, blob:) em todas as funções', () => {
@@ -411,3 +420,115 @@ describe('supabaseResilience — Cache TTL, Deduplicação e Retry 429/503', () 
     assert.ok(errMsg.includes('HTTP 429'));
   });
 });
+
+describe('userCollections — Coleções Personalizadas, Capas e Sanitização', () => {
+  it('sanitiza nome da coleção removendo caracteres de controle e respeitando limite', () => {
+    assert.equal(
+      sanitizeCollectionName('  Meus\n  RPGs\tFavoritos  '),
+      'Meus RPGs Favoritos'
+    );
+    assert.equal(sanitizeCollectionName('   '), '');
+    assert.equal(sanitizeCollectionName('A'.repeat(120)).length, 80);
+  });
+
+  it('resolve capa automática, capa escolhida manualmente e evita duplicatas sem duplicar jogos', () => {
+    const game1: Jogo = {
+      id: 10,
+      titulo: 'Hollow Knight',
+      categoria: 'Aventura',
+      versao: '1.5',
+      tamanho: '1.1 GB',
+      destaque: true,
+      descricao: '',
+      capa_url: 'https://cdn.example.com/hk.jpg',
+    };
+    const game2: Jogo = {
+      id: 20,
+      titulo: 'Celeste',
+      categoria: 'Plataforma',
+      versao: '1.4',
+      tamanho: '500 MB',
+      destaque: false,
+      descricao: '',
+      capa_url: 'https://cdn.example.com/celeste.jpg',
+    };
+    const jogosById = new Map<string, Jogo>([
+      ['10', game1],
+      ['20', game2],
+    ]);
+
+    const colAuto: UsuarioColecao = {
+      id: 'col-1',
+      user_id: 'user-1',
+      nome: 'Quero jogar',
+      capa_jogo_id: null,
+      created_at: '2026-12-01T00:00:00Z',
+    };
+    const colCustomCover: UsuarioColecao = {
+      id: 'col-2',
+      user_id: 'user-1',
+      nome: 'Jogos zerados',
+      capa_jogo_id: '20',
+      created_at: '2026-12-02T00:00:00Z',
+    };
+    const colEmpty: UsuarioColecao = {
+      id: 'col-3',
+      user_id: 'user-1',
+      nome: 'Lista vazia',
+      capa_jogo_id: '999',
+      created_at: '2026-12-03T00:00:00Z',
+    };
+
+    const items: UsuarioColecaoJogo[] = [
+      {
+        id: 'i1',
+        colecao_id: 'col-1',
+        user_id: 'user-1',
+        jogo_id: '10',
+        created_at: '2026-12-01T00:01:00Z',
+      },
+      {
+        id: 'i2',
+        colecao_id: 'col-1',
+        user_id: 'user-1',
+        jogo_id: '10',
+        created_at: '2026-12-01T00:02:00Z',
+      },
+      {
+        id: 'i3',
+        colecao_id: 'col-2',
+        user_id: 'user-1',
+        jogo_id: '10',
+        created_at: '2026-12-02T00:01:00Z',
+      },
+      {
+        id: 'i4',
+        colecao_id: 'col-2',
+        user_id: 'user-1',
+        jogo_id: '20',
+        created_at: '2026-12-02T00:02:00Z',
+      },
+    ];
+
+    const resolved = buildResolvedUserCollections(
+      [colAuto, colCustomCover, colEmpty],
+      items,
+      jogosById
+    );
+
+    assert.equal(resolved[0].games.length, 1);
+    assert.equal(resolved[0].coverUrl, 'https://cdn.example.com/hk.jpg');
+
+    assert.equal(resolved[1].games.length, 2);
+    assert.equal(resolved[1].coverUrl, 'https://cdn.example.com/celeste.jpg');
+
+    assert.equal(resolved[2].games.length, 0);
+    assert.equal(resolved[2].coverUrl, '');
+
+    assert.equal(
+      resolveUserCollectionCover({ capa_jogo_id: '999' }, [game1, game2]),
+      'https://cdn.example.com/hk.jpg'
+    );
+  });
+});
+

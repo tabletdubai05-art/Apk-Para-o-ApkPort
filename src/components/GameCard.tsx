@@ -1,4 +1,4 @@
-import { Heart } from 'lucide-react';
+import { Heart, X } from 'lucide-react';
 import { usePreferences } from '../context/PreferencesContext';
 import type { Jogo } from '../types/game';
 import { formatCategoriesDot } from '../utils/formatters';
@@ -9,6 +9,8 @@ interface CardProps {
   isFavorite: boolean;
   onToggleFavorite: (id: string) => void;
   onSelect: (jogo: Jogo) => void;
+  onRemoveFromCollection?: (id: string) => void;
+  removeFromCollectionLabel?: string;
 }
 
 export function FeaturedCard({
@@ -82,6 +84,8 @@ export function ListGameCard({
   isFavorite,
   onToggleFavorite,
   onSelect,
+  onRemoveFromCollection,
+  removeFromCollectionLabel,
 }: CardProps) {
   const gameId = String(jogo.id);
   const categoriesDot = formatCategoriesDot(jogo.categoria);
@@ -131,6 +135,21 @@ export function ListGameCard({
           {jogo.versao} • {jogo.tamanho}
         </p>
       </div>
+
+      {onRemoveFromCollection && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemoveFromCollection(gameId);
+          }}
+          aria-label={removeFromCollectionLabel || `Remover ${jogo.titulo} da coleção`}
+          title={removeFromCollectionLabel || `Remover ${jogo.titulo} da coleção`}
+          className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[#F4F5F9] dark:bg-[#0F0E13] purple:bg-[#170E2B] border border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] hover:text-rose-500 hover:border-rose-500/40 shrink-0 transition-colors"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      )}
     </article>
   );
 }
@@ -140,6 +159,8 @@ export function GridGameCard({
   isFavorite,
   onToggleFavorite,
   onSelect,
+  onRemoveFromCollection,
+  removeFromCollectionLabel,
 }: CardProps) {
   const gameId = String(jogo.id);
   const categoriesDot = formatCategoriesDot(jogo.categoria);
@@ -163,6 +184,20 @@ export function GridGameCard({
           alt={jogo.titulo}
           className="w-full h-full transition-transform duration-300 group-hover:scale-[1.03]"
         />
+        {onRemoveFromCollection && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemoveFromCollection(gameId);
+            }}
+            aria-label={removeFromCollectionLabel || `Remover ${jogo.titulo} da coleção`}
+            title={removeFromCollectionLabel || `Remover ${jogo.titulo} da coleção`}
+            className="absolute top-2 left-2 min-w-[34px] min-h-[34px] flex items-center justify-center rounded-xl bg-[#0F0E13]/75 backdrop-blur-md border border-white/15 text-white/90 hover:text-rose-400 transition-transform active:scale-90"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={(e) => {

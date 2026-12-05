@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type User } from '@supabase/supabase-js';
 import {
   ArrowDownUp,
   ArrowLeft,
@@ -40,8 +40,10 @@ import {
 } from './components/GameCard';
 import { GameDetailsView } from './components/GameDetailsView';
 import { ProgressView } from './components/ProgressView';
+import { SaveToCollectionModal } from './components/SaveToCollectionModal';
 import { SettingsView } from './components/SettingsView';
 import { UpdateModal, type AppUpdateInfo } from './components/UpdateModal';
+import { UserCollectionsSection } from './components/UserCollectionsSection';
 import { usePreferences } from './context/PreferencesContext';
 import {
   communitySupabase,
@@ -54,6 +56,18 @@ import {
   openP2PIntent,
   restartCleanDownload,
 } from './services/downloadEngine';
+import {
+  addGameToUserCollection,
+  buildResolvedUserCollections,
+  createUserCollection,
+  deleteUserCollection,
+  fetchUserCollectionsData,
+  MissingCollectionsSchemaError,
+  PENDING_COLLECTIONS_TAB_KEY,
+  removeGameFromUserCollection,
+  renameUserCollection,
+  updateUserCollectionCover,
+} from './services/userCollections';
 import type {
   AppItem,
   CategoriaColecao,
@@ -64,6 +78,8 @@ import type {
   JogoArquivo,
   SortOption,
   TabId,
+  UsuarioColecao,
+  UsuarioColecaoJogo,
   ViewMode,
 } from './types/game';
 import {
@@ -229,10 +245,28 @@ export default function App() {
   );
   const [discordUrl, setDiscordUrl] = useState<string | null>(null);
   const [discordLoadError, setDiscordLoadError] = useState(false);
+  const [communityUser, setCommunityUser] = useState<User | null>(null);
   const [communityLoggedIn, setCommunityLoggedIn] = useState(false);
   const [autoOpenReportGameId, setAutoOpenReportGameId] = useState<string | null>(
     null
   );
+
+  // Minhas Coleções (Coleções Personalizadas do usuário autenticado)
+  const [userCollections, setUserCollections] = useState<UsuarioColecao[]>([]);
+  const [userCollectionItems, setUserCollectionItems] = useState<
+    UsuarioColecaoJogo[]
+  >([]);
+  const [loadingUserCollections, setLoadingUserCollections] = useState(false);
+  const [userCollectionsError, setUserCollectionsError] = useState<
+    string | null
+  >(null);
+  const [userCollectionsSchemaMissing, setUserCollectionsSchemaMissing] =
+    useState(false);
+  const [selectedUserCollectionId, setSelectedUserCollectionId] = useState<
+    string | null
+  >(null);
+  const [showSaveToCollectionModal, setShowSaveToCollectionModal] =
+    useState(false);
 
   // Lê a versão real instalada no aparelho (PackageInfo.versionName no Android / APP_VERSION na web)
   useEffect(() => {
@@ -324,13 +358,17 @@ export default function App() {
 
     communitySupabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      setCommunityLoggedIn(Boolean(data.session?.user));
+      const sessionUser = data.session?.user ?? null;
+      setCommunityUser(sessionUser);
+      setCommunityLoggedIn(Boolean(sessionUser));
     });
 
     const { data: authListener } = communitySupabase.auth.onAuthStateChange(
       (_event, session) => {
         if (!active) return;
-        setCommunityLoggedIn(Boolean(session?.user));
+        const sessionUser = session?.user ?? null;
+        setCommunityUser(sessionUser);
+        setCommunityLoggedIn(Boolean(sessionUser));
       }
     );
 
@@ -342,6 +380,18 @@ export default function App() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!communityLoggedIn) return;
+    try {
+      if (localStorage.getItem(PENDING_COLLECTIONS_TAB_KEY) === '1') {
+        localStorage.removeItem(PENDING_COLLECTIONS_TAB_KEY);
+        setActiveTab('favoritos');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [communityLoggedIn]);
 
   useEffect(() => {
     if (!communityLoggedIn || jogos.length === 0) return;
@@ -1265,6 +1315,162 @@ export default function App() {
     );
   }, [resolvedCollections, selectedCollectionId]);
 
+  const refreshUserCollections = useCallback(async () => {
+    if (!communityUser?.id) {
+      setUserCollections([]);
+      setUserCollectionItems([]);
+      setUserCollectionsError(null);
+      setUserCollectionsSchemaMissing(false);
+      setSelectedUserCollectionId(null);
+      return;
+    }
+
+    setLoadingUserCollections(true);
+    setUserCollectionsError(null);
+    try {
+      const result = await fetchUserCollectionsData(communityUser.id);
+      setUserCollections(result.collections);
+      setUserCollectionItems(result.items);
+      setUserCollectionsSchemaMissing(false);
+    } catch (err) {
+      if (err instanceof MissingCollectionsSchemaError) {
+        setUserCollectionsSchemaMissing(true);
+        setUserCollectionsError(null);
+      } else {
+        setUserCollectionsError(
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível carregar suas coleções.'
+        );
+      }
+    } finally {
+      setLoadingUserCollections(false);
+    }
+  }, [communityUser?.id]);
+
+  useEffect(() => {
+    void refreshUserCollections();
+  }, [refreshUserCollections]);
+
+  const resolvedUserCollections = useMemo(
+    () =>
+      buildResolvedUserCollections(
+        userCollections,
+        userCollectionItems,
+        jogosById
+      ),
+    [userCollections, userCollectionItems, jogosById]
+  );
+
+  const handleCreateUserCollection = useCallback(
+    async (
+      name: string,
+      initialGameIds: string[],
+      coverGameId: string | null
+    ) => {
+      if (!communityUser?.id) return;
+      const { collection, items } = await createUserCollection(
+        communityUser.id,
+        name,
+        initialGameIds,
+        coverGameId
+      );
+      setUserCollections((prev) => [collection, ...prev]);
+      if (items.length > 0) {
+        setUserCollectionItems((prev) => [...prev, ...items]);
+      }
+    },
+    [communityUser?.id]
+  );
+
+  const handleRenameUserCollection = useCallback(
+    async (collectionId: string, name: string) => {
+      if (!communityUser?.id) return;
+      const updated = await renameUserCollection(
+        communityUser.id,
+        collectionId,
+        name
+      );
+      setUserCollections((prev) =>
+        prev.map((c) => (c.id === collectionId ? updated : c))
+      );
+    },
+    [communityUser?.id]
+  );
+
+  const handleUpdateUserCollectionCover = useCallback(
+    async (collectionId: string, coverGameId: string | null) => {
+      if (!communityUser?.id) return;
+      const updated = await updateUserCollectionCover(
+        communityUser.id,
+        collectionId,
+        coverGameId
+      );
+      setUserCollections((prev) =>
+        prev.map((c) => (c.id === collectionId ? updated : c))
+      );
+    },
+    [communityUser?.id]
+  );
+
+  const handleDeleteUserCollection = useCallback(
+    async (collectionId: string) => {
+      if (!communityUser?.id) return;
+      await deleteUserCollection(communityUser.id, collectionId);
+      setUserCollections((prev) => prev.filter((c) => c.id !== collectionId));
+      setUserCollectionItems((prev) =>
+        prev.filter((item) => item.colecao_id !== collectionId)
+      );
+      setSelectedUserCollectionId((prev) =>
+        prev === collectionId ? null : prev
+      );
+    },
+    [communityUser?.id]
+  );
+
+  const handleAddGameToUserCollection = useCallback(
+    async (collectionId: string, gameId: string) => {
+      if (!communityUser?.id) return;
+      const created = await addGameToUserCollection(
+        communityUser.id,
+        collectionId,
+        gameId
+      );
+      if (created) {
+        setUserCollectionItems((prev) => [...prev, created]);
+      }
+    },
+    [communityUser?.id]
+  );
+
+  const handleRemoveGameFromUserCollection = useCallback(
+    async (
+      collectionId: string,
+      gameId: string,
+      currentCoverGameId?: string | null
+    ) => {
+      if (!communityUser?.id) return;
+      const updatedCol = await removeGameFromUserCollection(
+        communityUser.id,
+        collectionId,
+        gameId,
+        currentCoverGameId
+      );
+      setUserCollectionItems((prev) =>
+        prev.filter(
+          (item) =>
+            !(item.colecao_id === collectionId && item.jogo_id === gameId)
+        )
+      );
+      if (updatedCol) {
+        setUserCollections((prev) =>
+          prev.map((c) => (c.id === collectionId ? updatedCol : c))
+        );
+      }
+    },
+    [communityUser?.id]
+  );
+
   const appCategories = useMemo(() => {
     const set = new Set<string>();
     for (const app of apps) {
@@ -1318,24 +1524,44 @@ export default function App() {
   // Game Details View Overlay
   if (selectedGame) {
     const gameId = String(selectedGame.id);
+    const isInAnyUserCollection = resolvedUserCollections.some((entry) =>
+      entry.games.some((g) => String(g.id) === gameId)
+    );
     return (
       <>
         <GameDetailsView
           jogo={selectedGame}
           isFavorite={favorites.includes(gameId)}
+          isInAnyUserCollection={isInAnyUserCollection}
           downloads={downloads}
           autoOpenReportModal={autoOpenReportGameId === gameId}
           onConsumeAutoOpenReport={() => setAutoOpenReportGameId(null)}
           onBack={() => {
             setSelectedGame(null);
+            setShowSaveToCollectionModal(false);
             setAutoOpenReportGameId(null);
           }}
           onToggleFavorite={toggleFavorite}
+          onOpenSaveToCollection={() => setShowSaveToCollectionModal(true)}
           onStartFileDownload={handleStartFileDownload}
           onStartP2PDownload={handleStartP2PDownload}
           onDownloadAll={handleDownloadAll}
           onRetryDownload={handleRetryDownload}
         />
+        {showSaveToCollectionModal && (
+          <SaveToCollectionModal
+            jogo={selectedGame}
+            user={communityUser}
+            resolvedCollections={resolvedUserCollections}
+            schemaMissing={userCollectionsSchemaMissing}
+            onClose={() => setShowSaveToCollectionModal(false)}
+            onCreateCollectionWithGame={(name, gId) =>
+              handleCreateUserCollection(name, [gId], gId)
+            }
+            onAddGame={handleAddGameToUserCollection}
+            onRemoveGame={handleRemoveGameFromUserCollection}
+          />
+        )}
         {availableUpdate && (
           <UpdateModal
             update={availableUpdate}
@@ -1632,13 +1858,19 @@ export default function App() {
               void fetchJogos();
               void fetchCategorias();
               void fetchApps();
+              if (communityUser?.id) {
+                void refreshUserCollections();
+              }
             }}
             aria-label={t.catalog.refreshCatalog}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white dark:bg-[#1B1924] purple:bg-[#20143A] border border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] hover:text-[#111827] dark:hover:text-white hover:border-[#6366F1]/50 purple:hover:border-[#A855F7]/60 transition-colors"
           >
             <RefreshCw
               className={`w-4 h-4 ${
-                loading || categoriasLoading || appsLoading
+                loading ||
+                categoriasLoading ||
+                appsLoading ||
+                loadingUserCollections
                   ? 'animate-spin text-[#6366F1] dark:text-[#8B5CF6] purple:text-[#C084FC]'
                   : ''
               }`}
@@ -1967,18 +2199,51 @@ export default function App() {
           </div>
         )}
 
-        {/* Tab: Favoritos */}
+        {/* Tab: Favoritos & Minhas Coleções */}
         {activeTab === 'favoritos' && (
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base sm:text-lg font-bold text-[#111827] dark:text-white">
-                {t.catalog.favorites} ({favoriteGames.length})
-              </h2>
-              {renderViewToggle()}
-            </div>
+          <div className="space-y-8">
+            <UserCollectionsSection
+              user={communityUser}
+              allGames={jogos}
+              resolvedCollections={resolvedUserCollections}
+              favorites={favorites}
+              viewMode={viewMode}
+              loadingCollections={loadingUserCollections}
+              collectionsError={userCollectionsError}
+              schemaMissing={userCollectionsSchemaMissing}
+              selectedCollectionId={selectedUserCollectionId}
+              onSelectCollectionId={setSelectedUserCollectionId}
+              onToggleFavorite={toggleFavorite}
+              onSelectGame={setSelectedGame}
+              onRefreshCollections={refreshUserCollections}
+              onCreateCollection={handleCreateUserCollection}
+              onRenameCollection={handleRenameUserCollection}
+              onUpdateCover={handleUpdateUserCollectionCover}
+              onDeleteCollection={handleDeleteUserCollection}
+              onAddGame={handleAddGameToUserCollection}
+              onRemoveGame={handleRemoveGameFromUserCollection}
+              renderViewToggle={renderViewToggle}
+            />
 
-            {renderGameList(favoriteGames, t.catalog.emptyFavorites)}
-          </section>
+            {!(
+              communityUser &&
+              selectedUserCollectionId &&
+              resolvedUserCollections.some(
+                (entry) => entry.colecao.id === selectedUserCollectionId
+              )
+            ) && (
+              <section className="space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-base sm:text-lg font-bold text-[#111827] dark:text-white">
+                    {t.catalog.favorites} ({favoriteGames.length})
+                  </h2>
+                  {renderViewToggle()}
+                </div>
+
+                {renderGameList(favoriteGames, t.catalog.emptyFavorites)}
+              </section>
+            )}
+          </div>
         )}
 
         {/* Tab: Histórico */}
@@ -2064,6 +2329,9 @@ export default function App() {
                 onClick={() => {
                   if (item.id === 'categoria') {
                     setSelectedCollectionId(null);
+                  }
+                  if (item.id === 'favoritos') {
+                    setSelectedUserCollectionId(null);
                   }
                   setActiveTab(item.id);
                 }}
