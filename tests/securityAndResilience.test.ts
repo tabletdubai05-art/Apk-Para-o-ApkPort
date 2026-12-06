@@ -55,6 +55,13 @@ import {
   sortAndDedupeViewHistory,
   upsertLocalViewHistory,
 } from '../src/services/userHistory';
+import {
+  getNativeAdStyleForTheme,
+  isValidAdMobUnitId,
+  resolveAdMobNativeConfig,
+  shouldRenderNativeAdAfterIndex,
+  TEST_NATIVE_AD_UNIT_ID,
+} from '../src/services/admobNative';
 import type {
   DownloadHistoryEntry,
   DownloadTask,
@@ -768,4 +775,87 @@ describe('userHistory — Deduplicação, Agrupamento Temporal, Isolamento e Sta
     );
   });
 });
+
+describe('admobNative — Native Ads, Regras de Intervalo (a cada 3) e Temas', () => {
+  it('renderiza exatamente 1 anúncio após cada 3 itens na listagem', () => {
+    const total = 10;
+    const positions = Array.from({ length: total }, (_, idx) =>
+      shouldRenderNativeAdAfterIndex(idx, total)
+    );
+    assert.deepEqual(positions, [
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
+
+    assert.equal(shouldRenderNativeAdAfterIndex(-1, total), false);
+    assert.equal(shouldRenderNativeAdAfterIndex(10, total), false);
+    assert.equal(shouldRenderNativeAdAfterIndex(0, 0), false);
+  });
+
+  it('usa ID de teste oficial do Google por padrão e valida IDs de produção', () => {
+    assert.deepEqual(resolveAdMobNativeConfig({}), {
+      adId: TEST_NATIVE_AD_UNIT_ID,
+      isTesting: true,
+    });
+
+    assert.deepEqual(
+      resolveAdMobNativeConfig({
+        VITE_ADMOB_NATIVE_AD_UNIT_ID: 'invalid-id',
+        VITE_ADMOB_TESTING: 'false',
+      }),
+      {
+        adId: TEST_NATIVE_AD_UNIT_ID,
+        isTesting: true,
+      }
+    );
+
+    const prodUnitId = 'ca-app-pub-1234567890123456/1234567890';
+    assert.equal(isValidAdMobUnitId(prodUnitId), true);
+    assert.equal(isValidAdMobUnitId('ca-app-pub-123~456'), false);
+
+    assert.deepEqual(
+      resolveAdMobNativeConfig({
+        VITE_ADMOB_NATIVE_AD_UNIT_ID: prodUnitId,
+        VITE_ADMOB_TESTING: 'false',
+      }),
+      {
+        adId: prodUnitId,
+        isTesting: false,
+      }
+    );
+
+    assert.deepEqual(
+      resolveAdMobNativeConfig({
+        VITE_ADMOB_NATIVE_AD_UNIT_ID: prodUnitId,
+        VITE_ADMOB_TESTING: 'true',
+      }),
+      {
+        adId: TEST_NATIVE_AD_UNIT_ID,
+        isTesting: true,
+      }
+    );
+  });
+
+  it('gera estilos nativos coerentes para os temas Escuro, Claro e Roxo', () => {
+    const dark = getNativeAdStyleForTheme('dark');
+    const light = getNativeAdStyleForTheme('light');
+    const purple = getNativeAdStyleForTheme('purple');
+
+    assert.equal(dark.backgroundColor, '#1B1924');
+    assert.equal(dark.callToActionBackgroundColor, '#6366F1');
+    assert.equal(light.backgroundColor, '#FFFFFF');
+    assert.equal(light.headlineColor, '#111827');
+    assert.equal(purple.backgroundColor, '#20143A');
+    assert.equal(purple.callToActionBackgroundColor, '#9333EA');
+  });
+});
+
 

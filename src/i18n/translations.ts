@@ -312,6 +312,10 @@ export interface AppTranslations {
     updateNow: string;
     later: string;
   };
+  ads: {
+    badgeLabel: string;
+    sponsoredAriaLabel: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
@@ -631,6 +635,10 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       updateNow: 'Atualizar Agora',
       later: 'Depois',
     },
+    ads: {
+      badgeLabel: 'Publicidade',
+      sponsoredAriaLabel: 'Anúncio patrocinado',
+    },
   },
   en: {
     nav: {
@@ -946,6 +954,10 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       changelogTitle: 'Update Changelog',
       updateNow: 'Update Now',
       later: 'Later',
+    },
+    ads: {
+      badgeLabel: 'Sponsored',
+      sponsoredAriaLabel: 'Sponsored advertisement',
     },
   },
   es: {
@@ -1263,6 +1275,10 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       changelogTitle: 'Registro de Cambios',
       updateNow: 'Actualizar Ahora',
       later: 'Después',
+    },
+    ads: {
+      badgeLabel: 'Publicidad',
+      sponsoredAriaLabel: 'Anuncio patrocinado',
     },
   },
 };

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import type { NativeAdFeed } from '@capacitor-community/admob';
 import { createClient, type User } from '@supabase/supabase-js';
 import {
   ArrowDownUp,
@@ -39,11 +40,17 @@ import {
 } from './components/GameCard';
 import { GameDetailsView } from './components/GameDetailsView';
 import { HistoryView } from './components/HistoryView';
+import { NativeAdCard } from './components/NativeAdCard';
 import { SaveToCollectionModal } from './components/SaveToCollectionModal';
 import { SettingsView } from './components/SettingsView';
 import { UpdateModal, type AppUpdateInfo } from './components/UpdateModal';
 import { UserCollectionsSection } from './components/UserCollectionsSection';
 import { usePreferences } from './context/PreferencesContext';
+import {
+  createManagedNativeAdFeed,
+  destroyManagedNativeAdFeed,
+  shouldRenderNativeAdAfterIndex,
+} from './services/admobNative';
 import {
   communitySupabase,
   handleOAuthCallbackUrl,
@@ -184,7 +191,7 @@ const VIEW_MODE_STORAGE_KEY = 'droidport_view_mode_v1';
 const INSTALLED_VERSION_STORAGE_KEY = 'droidport_installed_version_v1';
 
 export default function App() {
-  const { t, autoCheckUpdates } = usePreferences();
+  const { t, autoCheckUpdates, resolvedTheme } = usePreferences();
 
   const sortLabels: Record<SortOption, string> = {
     recentes: t.catalog.sortRecent,
@@ -228,6 +235,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabId>('inicio');
   const [selectedGame, setSelectedGame] = useState<Jogo | null>(null);
+  const [nativeAdFeed, setNativeAdFeed] = useState<NativeAdFeed | null>(null);
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Todas');
@@ -1994,6 +2002,77 @@ export default function App() {
     );
   }, [cloudDownloadHistory, communityUser?.id, downloadList]);
 
+  const isAdFeedScreen =
+    !selectedGame &&
+    !selectedApp &&
+    (activeTab === 'inicio' ||
+      activeTab === 'jogos' ||
+      activeTab === 'categoria' ||
+      activeTab === 'apps');
+
+  const hasActiveAdOverlay = Boolean(availableUpdate || openDropdown !== null);
+
+  useEffect(() => {
+    if (!isAdFeedScreen) {
+      setNativeAdFeed(null);
+      return;
+    }
+
+    let cancelled = false;
+    let createdFeed: NativeAdFeed | null = null;
+
+    void createManagedNativeAdFeed({
+      feedId: `droidport-feed-${resolvedTheme}`,
+      theme: resolvedTheme,
+    }).then((feed) => {
+      if (cancelled) {
+        if (feed) {
+          void destroyManagedNativeAdFeed(feed);
+        }
+        return;
+      }
+      createdFeed = feed;
+      setNativeAdFeed(feed);
+    });
+
+    return () => {
+      cancelled = true;
+      setNativeAdFeed(null);
+      if (createdFeed) {
+        void destroyManagedNativeAdFeed(createdFeed);
+      }
+    };
+  }, [isAdFeedScreen, resolvedTheme]);
+
+  useEffect(() => {
+    if (!nativeAdFeed) return;
+    if (hasActiveAdOverlay) {
+      void nativeAdFeed.pause().catch(() => undefined);
+    } else {
+      try {
+        nativeAdFeed.resume();
+      } catch {
+        // Feed já destruído
+      }
+    }
+  }, [nativeAdFeed, hasActiveAdOverlay]);
+
+  useEffect(() => {
+    if (!nativeAdFeed) return;
+    void nativeAdFeed.invalidateLayout().catch(() => undefined);
+  }, [
+    nativeAdFeed,
+    activeTab,
+    viewMode,
+    selectedCollectionId,
+    searchQuery,
+    selectedCategory,
+    sortOption,
+    collectionSearchQuery,
+    appsSearchQuery,
+    selectedAppCategory,
+  ]);
+
   // App Details View Overlay
   if (selectedApp) {
     return (
@@ -2062,7 +2141,14 @@ export default function App() {
     );
   }
 
-  const renderGameList = (items: Jogo[], emptyMessage: string) => {
+  const renderGameList = (
+    items: Jogo[],
+    emptyMessage: string,
+    options?: { showAds?: boolean; adContext?: string }
+  ) => {
+    const showAds = Boolean(options?.showAds) && Boolean(nativeAdFeed);
+    const adContext = options?.adContext ?? activeTab;
+
     if (loading) {
       return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -2118,14 +2204,22 @@ export default function App() {
     if (viewMode === 'grade') {
       return (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {items.map((jogo) => (
-            <GridGameCard
-              key={jogo.id}
-              jogo={jogo}
-              isFavorite={favorites.includes(String(jogo.id))}
-              onToggleFavorite={toggleFavorite}
-              onSelect={setSelectedGame}
-            />
+          {items.map((jogo, index) => (
+            <Fragment key={jogo.id}>
+              <GridGameCard
+                jogo={jogo}
+                isFavorite={favorites.includes(String(jogo.id))}
+                onToggleFavorite={toggleFavorite}
+                onSelect={setSelectedGame}
+              />
+              {showAds &&
+                shouldRenderNativeAdAfterIndex(index, items.length) && (
+                  <NativeAdCard
+                    feed={nativeAdFeed}
+                    slotKey={`${adContext}-ad-${index}`}
+                  />
+                )}
+            </Fragment>
           ))}
         </div>
       );
@@ -2133,14 +2227,22 @@ export default function App() {
 
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {items.map((jogo) => (
-          <ListGameCard
-            key={jogo.id}
-            jogo={jogo}
-            isFavorite={favorites.includes(String(jogo.id))}
-            onToggleFavorite={toggleFavorite}
-            onSelect={setSelectedGame}
-          />
+        {items.map((jogo, index) => (
+          <Fragment key={jogo.id}>
+            <ListGameCard
+              jogo={jogo}
+              isFavorite={favorites.includes(String(jogo.id))}
+              onToggleFavorite={toggleFavorite}
+              onSelect={setSelectedGame}
+            />
+            {showAds &&
+              shouldRenderNativeAdAfterIndex(index, items.length) && (
+                <NativeAdCard
+                  feed={nativeAdFeed}
+                  slotKey={`${adContext}-ad-${index}`}
+                />
+              )}
+          </Fragment>
         ))}
       </div>
     );
@@ -2418,7 +2520,10 @@ export default function App() {
                 {renderViewToggle()}
               </div>
 
-              {renderGameList(filteredGames, t.catalog.emptyFilter)}
+              {renderGameList(filteredGames, t.catalog.emptyFilter, {
+                showAds: true,
+                adContext: 'home',
+              })}
             </section>
           </div>
         )}
@@ -2436,7 +2541,10 @@ export default function App() {
                 {renderViewToggle()}
               </div>
 
-              {renderGameList(filteredGames, t.catalog.emptyCatalog)}
+              {renderGameList(filteredGames, t.catalog.emptyCatalog, {
+                showAds: true,
+                adContext: 'games',
+              })}
             </section>
           </div>
         )}
@@ -2473,7 +2581,11 @@ export default function App() {
 
                 {renderGameList(
                   selectedCollection.games,
-                  t.collections.emptyGames
+                  t.collections.emptyGames,
+                  {
+                    showAds: true,
+                    adContext: `cat-${selectedCollection.categoria.id}`,
+                  }
                 )}
               </section>
             ) : (
@@ -2537,24 +2649,46 @@ export default function App() {
                     </div>
                   ) : viewMode === 'grade' ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                      {filteredCollections.map(({ categoria, games }) => (
-                        <GridCollectionCard
-                          key={categoria.id}
-                          categoria={categoria}
-                          games={games}
-                          onSelect={setSelectedCollectionId}
-                        />
+                      {filteredCollections.map(({ categoria, games }, index) => (
+                        <Fragment key={categoria.id}>
+                          <GridCollectionCard
+                            categoria={categoria}
+                            games={games}
+                            onSelect={setSelectedCollectionId}
+                          />
+                          {nativeAdFeed &&
+                            shouldRenderNativeAdAfterIndex(
+                              index,
+                              filteredCollections.length
+                            ) && (
+                              <NativeAdCard
+                                feed={nativeAdFeed}
+                                slotKey={`categories-ad-${index}`}
+                              />
+                            )}
+                        </Fragment>
                       ))}
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {filteredCollections.map(({ categoria, games }) => (
-                        <ListCollectionCard
-                          key={categoria.id}
-                          categoria={categoria}
-                          games={games}
-                          onSelect={setSelectedCollectionId}
-                        />
+                      {filteredCollections.map(({ categoria, games }, index) => (
+                        <Fragment key={categoria.id}>
+                          <ListCollectionCard
+                            categoria={categoria}
+                            games={games}
+                            onSelect={setSelectedCollectionId}
+                          />
+                          {nativeAdFeed &&
+                            shouldRenderNativeAdAfterIndex(
+                              index,
+                              filteredCollections.length
+                            ) && (
+                              <NativeAdCard
+                                feed={nativeAdFeed}
+                                slotKey={`categories-ad-${index}`}
+                              />
+                            )}
+                        </Fragment>
                       ))}
                     </div>
                   )}
@@ -2653,48 +2787,70 @@ export default function App() {
                 </div>
               ) : viewMode === 'grade' ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {filteredApps.map((app) => (
-                    <GridAppCard
-                      key={app.id}
-                      app={app}
-                      onSelect={setSelectedApp}
-                      onQuickOpen={(item) => {
-                        recordItemView({
-                          itemType: 'app',
-                          itemId: String(item.id),
-                          titulo: item.nome,
-                          capaUrl: item.icone_url || null,
-                          categoria: item.categoria || null,
-                        });
-                        void openAppLinkExternally(
-                          item.link_url,
-                          detectAppLinkType(item)
-                        );
-                      }}
-                    />
+                  {filteredApps.map((app, index) => (
+                    <Fragment key={app.id}>
+                      <GridAppCard
+                        app={app}
+                        onSelect={setSelectedApp}
+                        onQuickOpen={(item) => {
+                          recordItemView({
+                            itemType: 'app',
+                            itemId: String(item.id),
+                            titulo: item.nome,
+                            capaUrl: item.icone_url || null,
+                            categoria: item.categoria || null,
+                          });
+                          void openAppLinkExternally(
+                            item.link_url,
+                            detectAppLinkType(item)
+                          );
+                        }}
+                      />
+                      {nativeAdFeed &&
+                        shouldRenderNativeAdAfterIndex(
+                          index,
+                          filteredApps.length
+                        ) && (
+                          <NativeAdCard
+                            feed={nativeAdFeed}
+                            slotKey={`apps-ad-${index}`}
+                          />
+                        )}
+                    </Fragment>
                   ))}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {filteredApps.map((app) => (
-                    <ListAppCard
-                      key={app.id}
-                      app={app}
-                      onSelect={setSelectedApp}
-                      onQuickOpen={(item) => {
-                        recordItemView({
-                          itemType: 'app',
-                          itemId: String(item.id),
-                          titulo: item.nome,
-                          capaUrl: item.icone_url || null,
-                          categoria: item.categoria || null,
-                        });
-                        void openAppLinkExternally(
-                          item.link_url,
-                          detectAppLinkType(item)
-                        );
-                      }}
-                    />
+                  {filteredApps.map((app, index) => (
+                    <Fragment key={app.id}>
+                      <ListAppCard
+                        app={app}
+                        onSelect={setSelectedApp}
+                        onQuickOpen={(item) => {
+                          recordItemView({
+                            itemType: 'app',
+                            itemId: String(item.id),
+                            titulo: item.nome,
+                            capaUrl: item.icone_url || null,
+                            categoria: item.categoria || null,
+                          });
+                          void openAppLinkExternally(
+                            item.link_url,
+                            detectAppLinkType(item)
+                          );
+                        }}
+                      />
+                      {nativeAdFeed &&
+                        shouldRenderNativeAdAfterIndex(
+                          index,
+                          filteredApps.length
+                        ) && (
+                          <NativeAdCard
+                            feed={nativeAdFeed}
+                            slotKey={`apps-ad-${index}`}
+                          />
+                        )}
+                    </Fragment>
                   ))}
                 </div>
               )}

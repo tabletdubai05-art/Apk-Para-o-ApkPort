@@ -44,6 +44,8 @@ jobs:
           VITE_ALLOWED_APK_HOSTS: ${{ vars.VITE_ALLOWED_APK_HOSTS }}
           VITE_ALLOWED_DOWNLOAD_HOSTS: ${{ vars.VITE_ALLOWED_DOWNLOAD_HOSTS }}
           VITE_OAUTH_APP_LINK_URL: ${{ vars.VITE_OAUTH_APP_LINK_URL }}
+          VITE_ADMOB_NATIVE_AD_UNIT_ID: ${{ vars.VITE_ADMOB_NATIVE_AD_UNIT_ID || secrets.VITE_ADMOB_NATIVE_AD_UNIT_ID }}
+          VITE_ADMOB_TESTING: ${{ vars.VITE_ADMOB_TESTING || secrets.VITE_ADMOB_TESTING }}
         run: |
           npm ci --legacy-peer-deps
           npm run lint
@@ -87,14 +89,27 @@ jobs:
             }
           '
 
-      - name: Configurar Queries e Deep Link OAuth no AndroidManifest
+      - name: Configurar Queries, Deep Link OAuth e AdMob no AndroidManifest
         env:
           OAUTH_APP_LINK_URL: ${{ vars.VITE_OAUTH_APP_LINK_URL }}
+          ADMOB_APP_ID: ${{ vars.VITE_ADMOB_APP_ID || secrets.VITE_ADMOB_APP_ID }}
         run: |
           node -e '
             const fs = require("fs");
             const manifestPath = "android/app/src/main/AndroidManifest.xml";
             let xml = fs.readFileSync(manifestPath, "utf8");
+
+            // AdMob APPLICATION_ID obrigatório para inicializar o Google Mobile Ads SDK sem crash
+            const TEST_ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713";
+            const rawAdmobAppId = (process.env.ADMOB_APP_ID || "").trim();
+            const admobAppId = /^ca-app-pub-\d{10,20}~\d{8,15}$/.test(rawAdmobAppId)
+              ? rawAdmobAppId
+              : TEST_ADMOB_APP_ID;
+
+            if (!xml.includes("com.google.android.gms.ads.APPLICATION_ID")) {
+              const admobMetaData = `        <meta-data\n            android:name="com.google.android.gms.ads.APPLICATION_ID"\n            android:value="${admobAppId}" />`;
+              xml = xml.replace("</application>", `${admobMetaData}\n    </application>`);
+            }
 
             if (!xml.includes("org.proninyaroslav.libretorrent")) {
               xml = xml.replace(
