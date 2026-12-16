@@ -28,6 +28,7 @@ import {
   ListAppCard,
   openAppLinkExternally,
 } from './components/AppCard';
+import { AccountDeletionView } from './components/AccountDeletionView';
 import { AppDetailsView } from './components/AppDetailsView';
 import {
   GridCollectionCard,
@@ -40,11 +41,14 @@ import {
 } from './components/GameCard';
 import { GameDetailsView } from './components/GameDetailsView';
 import { HistoryView } from './components/HistoryView';
+import { LegalConsentGate } from './components/LegalConsentGate';
+import { LegalDocumentView } from './components/LegalDocumentView';
 import { NativeAdCard } from './components/NativeAdCard';
 import { SaveToCollectionModal } from './components/SaveToCollectionModal';
 import { SettingsView } from './components/SettingsView';
 import { UpdateModal, type AppUpdateInfo } from './components/UpdateModal';
 import { UserCollectionsSection } from './components/UserCollectionsSection';
+import type { LegalViewType } from './config/legal';
 import { usePreferences } from './context/PreferencesContext';
 import {
   createManagedNativeAdFeed,
@@ -56,8 +60,24 @@ import {
   handleOAuthCallbackUrl,
   isNativeApp,
   NATIVE_OAUTH_REDIRECT_URL,
+  PENDING_ACCOUNT_DELETE_KEY,
   PENDING_REPORT_GAME_KEY,
 } from './lib/communitySupabase';
+import {
+  buildLocalLegalConsentRecord,
+  clearRecentReauth,
+  fetchLatestRemoteLegalConsent,
+  getRecentReauthAt,
+  hasAcceptedPriorLegalVersion,
+  isLegalConsentCurrent,
+  loadLocalLegalConsent,
+  markConsentSyncedForUser,
+  recordRecentReauth,
+  remoteConsentToLocalRecord,
+  saveLocalLegalConsent,
+  syncLegalConsentToCloud,
+  type LocalLegalConsentRecord,
+} from './services/legalConsent';
 import {
   openP2PIntent,
   restartCleanDownload,
@@ -236,6 +256,28 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('inicio');
   const [selectedGame, setSelectedGame] = useState<Jogo | null>(null);
   const [nativeAdFeed, setNativeAdFeed] = useState<NativeAdFeed | null>(null);
+
+  // Aceite legal obrigatório (Termos de Uso e Política de Privacidade) e telas jurídicas
+  const [legalConsent, setLegalConsent] =
+    useState<LocalLegalConsentRecord | null>(() => loadLocalLegalConsent());
+  const [activeLegalView, setActiveLegalView] = useState<LegalViewType | null>(
+    null
+  );
+  const [legalReturnView, setLegalReturnView] = useState<LegalViewType | null>(
+    null
+  );
+  const [recentReauthAt, setRecentReauthAt] = useState<number | null>(() =>
+    getRecentReauthAt()
+  );
+  const pendingConsentOriginRef = useRef<'first_use' | 'reconsent' | null>(null);
+  const hasAcceptedCurrentLegal = useMemo(
+    () => isLegalConsentCurrent(legalConsent),
+    [legalConsent]
+  );
+  const isLegalReconsent = useMemo(
+    () => hasAcceptedPriorLegalVersion(legalConsent),
+    [legalConsent]
+  );
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Todas');
@@ -434,6 +476,18 @@ export default function App() {
   useEffect(() => {
     if (!communityLoggedIn) return;
     try {
+      if (localStorage.getItem(PENDING_ACCOUNT_DELETE_KEY) === '1') {
+        localStorage.removeItem(PENDING_ACCOUNT_DELETE_KEY);
+        const nowMs = Date.now();
+        recordRecentReauth(nowMs);
+        setRecentReauthAt(nowMs);
+        setSelectedGame(null);
+        setSelectedApp(null);
+        setActiveTab('configuracoes');
+        setLegalReturnView(null);
+        setActiveLegalView('delete-account');
+        return;
+      }
       if (localStorage.getItem(PENDING_COLLECTIONS_TAB_KEY) === '1') {
         localStorage.removeItem(PENDING_COLLECTIONS_TAB_KEY);
         setActiveTab('favoritos');
@@ -441,7 +495,131 @@ export default function App() {
     } catch {
       // Ignore storage errors
     }
-  }, [communityLoggedIn]);
+  }, [communityLoggedIn, communityUser?.last_sign_in_at]);
+
+  // Sincroniza aceite legal no Supabase secundário quando há usuário autenticado
+  useEffect(() => {
+    const userId = communityUser?.id;
+    if (!userId) return;
+    let active = true;
+
+    if (hasAcceptedCurrentLegal && legalConsent) {
+      if (legalConsent.syncedUserIds?.includes(userId)) {
+        pendingConsentOriginRef.current = null;
+        return;
+      }
+      const origem =
+        pendingConsentOriginRef.current ??
+        (legalConsent.userId === userId ? 'first_use' : 'post_login_sync');
+      void syncLegalConsentToCloud({
+        userId,
+        record: legalConsent,
+        origem,
+      }).then((res) => {
+        if (!active || !res.synced) return;
+        pendingConsentOriginRef.current = null;
+        setLegalConsent((prev) => {
+          if (!prev || !isLegalConsentCurrent(prev)) return prev;
+          if (prev.syncedUserIds?.includes(userId)) return prev;
+          const updated = markConsentSyncedForUser(prev, userId);
+          saveLocalLegalConsent(updated);
+          return updated;
+        });
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    // Se o usuário já aceitou exatamente as versões atuais em outro dispositivo com esta conta, restaura localmente
+    void fetchLatestRemoteLegalConsent(userId)
+      .then((row) => {
+        if (!active || !row) return;
+        const localFromRemote = remoteConsentToLocalRecord(row);
+        if (localFromRemote && isLegalConsentCurrent(localFromRemote)) {
+          saveLocalLegalConsent(localFromRemote);
+          setLegalConsent(localFromRemote);
+        }
+      })
+      .catch(() => {
+        // Ignora erro transitório/offline: mantém a tela de aceite até confirmação
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [communityUser?.id, hasAcceptedCurrentLegal, legalConsent]);
+
+  const handleAcceptLegalConsent = useCallback(
+    ({
+      termsAcceptedAt,
+      privacyAcknowledgedAt,
+    }: {
+      termsAcceptedAt: string;
+      privacyAcknowledgedAt: string;
+    }) => {
+      const userId = communityUser?.id ?? null;
+      pendingConsentOriginRef.current = isLegalReconsent
+        ? 'reconsent'
+        : 'first_use';
+      const record = buildLocalLegalConsentRecord({
+        termsAccepted: true,
+        privacyAcknowledged: true,
+        termsAcceptedAt,
+        privacyAcknowledgedAt,
+        appVersion: installedAppVersion,
+        userId,
+      });
+
+      saveLocalLegalConsent(record);
+      setLegalConsent(record);
+    },
+    [communityUser?.id, installedAppVersion, isLegalReconsent]
+  );
+
+  const handleAccountDeletedCleanup = useCallback(
+    async (deletedUserId: string) => {
+      pendingViewSyncRef.current.clear();
+      pendingDownloadSyncRef.current.clear();
+      historyLoadedForUserRef.current = null;
+      cloudViewsOffsetRef.current = 0;
+      cloudDownloadsOffsetRef.current = 0;
+
+      clearLocalViewHistory(deletedUserId);
+      clearRecentReauth();
+      setRecentReauthAt(null);
+
+      try {
+        localStorage.removeItem(PENDING_ACCOUNT_DELETE_KEY);
+        localStorage.removeItem(PENDING_REPORT_GAME_KEY);
+        localStorage.removeItem(PENDING_COLLECTIONS_TAB_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+
+      await clearAllDownloadCache();
+      setDownloads({});
+      setCloudDownloadHistory([]);
+      setViewHistory(loadLocalViewHistory(null));
+      setHasMoreHistoryViews(false);
+      setHasMoreHistoryDownloads(false);
+      setHistorySyncError(null);
+      setUserCollections([]);
+      setUserCollectionItems([]);
+      setSelectedUserCollectionId(null);
+      setUserCollectionsError(null);
+
+      try {
+        await communitySupabase.auth.signOut({ scope: 'local' });
+      } catch {
+        // A conta já foi removida no servidor; ignora erro ao encerrar sessão local
+      }
+
+      setCommunityUser(null);
+      setCommunityLoggedIn(false);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!communityLoggedIn || jogos.length === 0) return;
@@ -722,10 +900,11 @@ export default function App() {
     []
   );
 
-  // Sincroniza versão no Supabase ao iniciar e verifica se há atualização disponível
+  // Sincroniza versão no Supabase ao iniciar e verifica se há atualização disponível (após o aceite legal)
   useEffect(() => {
-    void checkForUpdatesNow(autoCheckUpdates);
-  }, [autoCheckUpdates, checkForUpdatesNow]);
+    if (!hasAcceptedCurrentLegal) return;
+    void checkForUpdatesNow(autoCheckUpdates && isNativeApp());
+  }, [autoCheckUpdates, checkForUpdatesNow, hasAcceptedCurrentLegal]);
 
   const handleUpdateNow = useCallback(async () => {
     if (!availableUpdate) return;
@@ -2003,6 +2182,8 @@ export default function App() {
   }, [cloudDownloadHistory, communityUser?.id, downloadList]);
 
   const isAdFeedScreen =
+    hasAcceptedCurrentLegal &&
+    activeLegalView === null &&
     !selectedGame &&
     !selectedApp &&
     (activeTab === 'inicio' ||
@@ -2010,7 +2191,12 @@ export default function App() {
       activeTab === 'categoria' ||
       activeTab === 'apps');
 
-  const hasActiveAdOverlay = Boolean(availableUpdate || openDropdown !== null);
+  const hasActiveAdOverlay = Boolean(
+    !hasAcceptedCurrentLegal ||
+      activeLegalView !== null ||
+      availableUpdate ||
+      openDropdown !== null
+  );
 
   useEffect(() => {
     if (!isAdFeedScreen) {
@@ -2072,6 +2258,57 @@ export default function App() {
     appsSearchQuery,
     selectedAppCategory,
   ]);
+
+  // Mandatory First-Use / Re-consent Legal Gate (cannot be bypassed)
+  if (!hasAcceptedCurrentLegal) {
+    return (
+      <LegalConsentGate
+        isReconsent={isLegalReconsent}
+        previousTermsVersion={legalConsent?.termsVersion ?? null}
+        previousPrivacyVersion={legalConsent?.privacyVersion ?? null}
+        onAccept={handleAcceptLegalConsent}
+      />
+    );
+  }
+
+  // Legal Document Reader Overlay (Terms of Use / Privacy Policy)
+  if (activeLegalView === 'terms' || activeLegalView === 'privacy') {
+    return (
+      <LegalDocumentView
+        documentType={activeLegalView}
+        onBack={() => {
+          setActiveLegalView(legalReturnView);
+          setLegalReturnView(null);
+        }}
+      />
+    );
+  }
+
+  // Google Account Deletion Overlay
+  if (activeLegalView === 'delete-account') {
+    return (
+      <AccountDeletionView
+        user={communityUser}
+        recentReauthAt={recentReauthAt}
+        onBack={() => {
+          setActiveLegalView(null);
+          setLegalReturnView(null);
+        }}
+        onOpenDocument={(doc) => {
+          setLegalReturnView('delete-account');
+          setActiveLegalView(doc);
+        }}
+        onAccountDeleted={handleAccountDeletedCleanup}
+        onReturnHome={() => {
+          setActiveLegalView(null);
+          setLegalReturnView(null);
+          setSelectedGame(null);
+          setSelectedApp(null);
+          setActiveTab('inicio');
+        }}
+      />
+    );
+  }
 
   // App Details View Overlay
   if (selectedApp) {
@@ -2944,6 +3181,14 @@ export default function App() {
               onCheckUpdatesNow={() => checkForUpdatesNow(true)}
               onClearCache={handleClearCache}
               onClearFavorites={handleClearFavorites}
+              onOpenLegalDocument={(doc) => {
+                setLegalReturnView(null);
+                setActiveLegalView(doc);
+              }}
+              onOpenAccountDeletion={() => {
+                setLegalReturnView(null);
+                setActiveLegalView('delete-account');
+              }}
             />
           </section>
         )}

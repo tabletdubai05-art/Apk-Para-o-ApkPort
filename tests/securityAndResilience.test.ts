@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   buildSafeAndroidP2PIntentUrl,
@@ -62,6 +63,26 @@ import {
   shouldRenderNativeAdAfterIndex,
   TEST_NATIVE_AD_UNIT_ID,
 } from '../src/services/admobNative';
+import {
+  buildSafeMailtoHref,
+  getLegalDocument,
+  isDeletionConfirmationValid,
+  PRIVACY_VERSION,
+  resolveLegalContactConfig,
+  sanitizeLegalContactEmail,
+  TERMS_VERSION,
+} from '../src/config/legal';
+import {
+  buildLocalLegalConsentRecord,
+  canSubmitLegalConsent,
+  hasAcceptedPriorLegalVersion,
+  isLegalConsentCurrent,
+  isMissingLegalConsentTableError,
+  isSessionRecentlyAuthenticated,
+  markConsentSyncedForUser,
+  parseLocalLegalConsent,
+  remoteConsentToLocalRecord,
+} from '../src/services/legalConsent';
 import type {
   DownloadHistoryEntry,
   DownloadTask,
@@ -857,5 +878,237 @@ describe('admobNative — Native Ads, Regras de Intervalo (a cada 3) e Temas', (
     assert.equal(purple.callToActionBackgroundColor, '#9333EA');
   });
 });
+
+describe('legalConsent & legalConfig — Aceite Obrigatório, Versionamento, Contato e Exclusão de Conta', () => {
+  it('exige ambas as caixas independentes marcadas para prosseguir', () => {
+    assert.equal(canSubmitLegalConsent(false, false), false);
+    assert.equal(canSubmitLegalConsent(true, false), false);
+    assert.equal(canSubmitLegalConsent(false, true), false);
+    assert.equal(canSubmitLegalConsent(true, true), true);
+
+    assert.throws(() =>
+      buildLocalLegalConsentRecord({
+        termsAccepted: true,
+        privacyAcknowledged: false,
+        appVersion: '1.0.45',
+      })
+    );
+  });
+
+  it('grava aceite de visitante sem inventar userId e preserva timestamps independentes', () => {
+    const guestRecord = buildLocalLegalConsentRecord({
+      termsAccepted: true,
+      privacyAcknowledged: true,
+      termsAcceptedAt: '2026-12-15T10:00:01.000Z',
+      privacyAcknowledgedAt: '2026-12-15T10:00:05.000Z',
+      nowIso: '2026-12-15T10:00:08.000Z',
+      appVersion: '1.0.45',
+      userId: '   ',
+    });
+
+    assert.equal(guestRecord.userId, null);
+    assert.equal(guestRecord.termsVersion, TERMS_VERSION);
+    assert.equal(guestRecord.privacyVersion, PRIVACY_VERSION);
+    assert.equal(guestRecord.termsAcceptedAt, '2026-12-15T10:00:01.000Z');
+    assert.equal(guestRecord.privacyAcknowledgedAt, '2026-12-15T10:00:05.000Z');
+    assert.equal(isLegalConsentCurrent(guestRecord), true);
+    assert.equal(hasAcceptedPriorLegalVersion(guestRecord), false);
+
+    const serialized = JSON.stringify(guestRecord);
+    const parsed = parseLocalLegalConsent(serialized);
+    assert.ok(parsed);
+    assert.equal(parsed.userId, null);
+    assert.equal(isLegalConsentCurrent(parsed), true);
+  });
+
+  it('dispara reaceite quando a versão de Termos ou Privacidade muda e rejeita registros adulterados', () => {
+    const oldRecord = buildLocalLegalConsentRecord({
+      termsAccepted: true,
+      privacyAcknowledged: true,
+      termsVersion: '0.9.0',
+      privacyVersion: PRIVACY_VERSION,
+      appVersion: '1.0.40',
+      userId: 'user-abc',
+    });
+
+    assert.equal(isLegalConsentCurrent(oldRecord), false);
+    assert.equal(hasAcceptedPriorLegalVersion(oldRecord), true);
+
+    const oldPrivacy = buildLocalLegalConsentRecord({
+      termsAccepted: true,
+      privacyAcknowledged: true,
+      termsVersion: TERMS_VERSION,
+      privacyVersion: '0.8.0',
+      appVersion: '1.0.40',
+    });
+    assert.equal(isLegalConsentCurrent(oldPrivacy), false);
+    assert.equal(hasAcceptedPriorLegalVersion(oldPrivacy), true);
+
+    assert.equal(
+      parseLocalLegalConsent(
+        JSON.stringify({ ...oldRecord, termsAccepted: false })
+      ),
+      null
+    );
+    assert.equal(parseLocalLegalConsent('{"invalid":true}'), null);
+    assert.equal(parseLocalLegalConsent('not-json'), null);
+  });
+
+  it('marca sincronização por usuário sem duplicar e converte registro remoto corretamente', () => {
+    const base = buildLocalLegalConsentRecord({
+      termsAccepted: true,
+      privacyAcknowledged: true,
+      appVersion: '1.0.45',
+    });
+    const once = markConsentSyncedForUser(base, 'uid-1');
+    const twice = markConsentSyncedForUser(once, 'uid-1');
+    const blank = markConsentSyncedForUser(twice, '  ');
+    assert.deepEqual(blank.syncedUserIds, ['uid-1']);
+
+    const fromRemote = remoteConsentToLocalRecord({
+      id: 'row-1',
+      user_id: 'uid-2',
+      termos_versao: TERMS_VERSION,
+      privacidade_versao: PRIVACY_VERSION,
+      termos_aceitos: true,
+      termos_aceitos_em: '2026-12-15T12:00:00.000Z',
+      privacidade_ciente: true,
+      privacidade_ciente_em: '2026-12-15T12:00:02.000Z',
+      app_versao: '1.0.45',
+      origem: 'first_use',
+      aceito_em: '2026-12-15T12:00:03.000Z',
+    });
+    assert.ok(fromRemote);
+    assert.equal(isLegalConsentCurrent(fromRemote), true);
+    assert.deepEqual(fromRemote.syncedUserIds, ['uid-2']);
+
+    assert.equal(
+      remoteConsentToLocalRecord({
+        id: 'row-2',
+        user_id: 'uid-2',
+        termos_versao: TERMS_VERSION,
+        privacidade_versao: PRIVACY_VERSION,
+        termos_aceitos: false,
+        termos_aceitos_em: '2026-12-15T12:00:00.000Z',
+        privacidade_ciente: true,
+        privacidade_ciente_em: '2026-12-15T12:00:02.000Z',
+        app_versao: '1.0.45',
+        origem: 'first_use',
+        aceito_em: '2026-12-15T12:00:03.000Z',
+      }),
+      null
+    );
+  });
+
+  it('não fabrica e-mail ou dados do controlador quando ausentes e bloqueia e-mails malformados', () => {
+    const empty = resolveLegalContactConfig({});
+    assert.equal(empty.controllerName, null);
+    assert.equal(empty.controllerDocument, null);
+    assert.equal(empty.contactEmail, null);
+    assert.equal(empty.cityState, null);
+    assert.equal(empty.hasContactEmail, false);
+    assert.equal(empty.isFullyConfigured, false);
+    assert.equal(empty.pendingFields.length, 4);
+
+    assert.equal(sanitizeLegalContactEmail('privacidade@droidport.example'), 'privacidade@droidport.example');
+    assert.equal(sanitizeLegalContactEmail('a@b.com\r\nBcc:evil@x.com'), null);
+    assert.equal(sanitizeLegalContactEmail('javascript:alert(1)'), null);
+    assert.equal(sanitizeLegalContactEmail('sem-arroba'), null);
+    assert.equal(buildSafeMailtoHref('a@b.com\r\n'), null);
+    assert.equal(
+      buildSafeMailtoHref('privacidade@droidport.example', 'Exclusão de conta'),
+      'mailto:privacidade%40droidport.example?subject=Exclus%C3%A3o%20de%20conta'
+    );
+
+    const ptPrivacy = getLegalDocument('privacy', 'pt-BR', empty);
+    assert.ok(ptPrivacy.sections.length >= 8);
+    assert.ok(
+      ptPrivacy.sections[0].bullets?.some((line) =>
+        line.includes('Pendente de preenchimento')
+      )
+    );
+    assert.ok(
+      ptPrivacy.sections.some((sec) =>
+        (sec.bullets ?? []).some((line) => line.includes('Google AdMob'))
+      )
+    );
+  });
+
+  it('valida palavra de confirmação de exclusão e janela de reautenticação recente', () => {
+    assert.equal(isDeletionConfirmationValid('EXCLUIR', 'pt-BR'), true);
+    assert.equal(isDeletionConfirmationValid('  excluir  ', 'pt-BR'), true);
+    assert.equal(isDeletionConfirmationValid('EXCLUI', 'pt-BR'), false);
+    assert.equal(isDeletionConfirmationValid('DELETE', 'pt-BR'), false);
+    assert.equal(isDeletionConfirmationValid('DELETE', 'en'), true);
+    assert.equal(isDeletionConfirmationValid('eliminar', 'es'), true);
+
+    const now = Date.parse('2026-12-15T15:00:00.000Z');
+    assert.equal(isSessionRecentlyAuthenticated(null, null, now), false);
+    assert.equal(
+      isSessionRecentlyAuthenticated(
+        { last_sign_in_at: '2026-12-15T14:55:00.000Z' },
+        null,
+        now
+      ),
+      true
+    );
+    assert.equal(
+      isSessionRecentlyAuthenticated(
+        { last_sign_in_at: '2026-12-15T14:00:00.000Z' },
+        null,
+        now
+      ),
+      false
+    );
+    assert.equal(
+      isSessionRecentlyAuthenticated(
+        { last_sign_in_at: '2026-12-15T14:00:00.000Z' },
+        now - 60_000,
+        now
+      ),
+      true
+    );
+
+    assert.equal(isMissingLegalConsentTableError({ code: '42P01' }), true);
+    assert.equal(isMissingLegalConsentTableError({ code: 'PGRST205' }), true);
+    assert.equal(isMissingLegalConsentTableError({ code: '23505' }), false);
+  });
+
+  it('mantém RLS forçada, imutabilidade no SQL 004 e CORS restrito na Edge Function de exclusão', () => {
+    const sql = readFileSync(
+      'supabase/migrations/secondary/004_legal_consent_and_account_deletion.sql',
+      'utf8'
+    );
+    assert.ok(sql.includes('ENABLE ROW LEVEL SECURITY'));
+    assert.ok(sql.includes('FORCE ROW LEVEL SECURITY'));
+    assert.ok(
+      sql.includes(
+        'REVOKE ALL ON TABLE public.usuario_aceites_legais FROM PUBLIC, anon, authenticated;'
+      )
+    );
+    assert.ok(
+      sql.includes(
+        'GRANT SELECT, INSERT ON TABLE public.usuario_aceites_legais TO authenticated;'
+      )
+    );
+    assert.equal(
+      /GRANT[^;]*(UPDATE|DELETE|TRUNCATE)[^;]*ON TABLE public\.usuario_aceites_legais TO (anon|authenticated)/i.test(
+        sql
+      ),
+      false
+    );
+
+    const fn = readFileSync(
+      'supabase/functions/delete-user-account/index.ts',
+      'utf8'
+    );
+    assert.equal(fn.includes("'Access-Control-Allow-Origin': '*'"), false);
+    assert.equal(fn.includes('"Access-Control-Allow-Origin": "*"'), false);
+    assert.ok(fn.includes('auth.getUser(token)'));
+    assert.ok(fn.includes('auth.admin.deleteUser(userId)'));
+    assert.ok(fn.includes("Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')"));
+  });
+});
+
 
 

@@ -316,6 +316,85 @@ export interface AppTranslations {
     badgeLabel: string;
     sponsoredAriaLabel: string;
   };
+  legal: {
+    sectionTitle: string;
+    termsTitle: string;
+    termsCardDesc: string;
+    privacyTitle: string;
+    privacyCardDesc: string;
+    deleteAccountTitle: string;
+    deleteAccountCardDesc: string;
+    readDocument: string;
+    versionPrefix: string;
+    updatedAtLabel: string;
+    backToConsent: string;
+    back: string;
+    gateTitle: string;
+    gateDescription: string;
+    gateReconsentBadge: string;
+    gateReconsentTitle: string;
+    gateReconsentDesc: string;
+    gatePreviousVersion: string;
+    gateCurrentVersion: string;
+    checkboxTerms: string;
+    checkboxPrivacy: string;
+    continueAction: string;
+    savingAction: string;
+    declineAction: string;
+    declineNoticeTitle: string;
+    declineNoticeBody: string;
+    pendingConfigTitle: string;
+    pendingConfigBody: string;
+    contactCardTitle: string;
+    contactCardDesc: string;
+    contactEmailLabel: string;
+    contactSendEmail: string;
+    contactCopyEmail: string;
+    contactCopied: string;
+    contactPendingNotice: string;
+    contactPurposes: string;
+    deleteScreenHeading: string;
+    deleteScreenDesc: string;
+    deleteGuestTitle: string;
+    deleteGuestDesc: string;
+    deleteGuestLocalHint: string;
+    deleteGuestSignInBtn: string;
+    deleteAccountLabel: string;
+    deleteSwitchAccount: string;
+    deleteRemovedTitle: string;
+    deleteRemovedItems: string[];
+    deleteRetainedTitle: string;
+    deleteRetainedBody: string;
+    deleteRetainedLocalBody: string;
+    deleteReauthTitle: string;
+    deleteReauthDesc: string;
+    deleteReauthBtn: string;
+    deleteReauthVerified: string;
+    deleteConfirmCheckbox: string;
+    deleteConfirmInputLabel: string;
+    deleteConfirmInputPlaceholder: string;
+    deleteSubmitBtn: string;
+    deleteSubmittingBtn: string;
+    deleteErrorTitle: string;
+    deleteErrorNotDeployed: string;
+    deleteErrorUnauthenticated: string;
+    deleteErrorInvalidConfirmation: string;
+    deleteErrorNetwork: string;
+    deleteErrorGeneric: string;
+    deleteErrorContactHint: string;
+    deleteSuccessTitle: string;
+    deleteSuccessDesc: string;
+    deleteSuccessAtLabel: string;
+    deleteSuccessReturnBtn: string;
+    deleteSummaryTitle: string;
+    deleteSummaryViews: string;
+    deleteSummaryDownloads: string;
+    deleteSummaryCollections: string;
+    deleteSummaryReports: string;
+    deleteSummaryConsentsAnonymized: string;
+    viewPrivacyPolicy: string;
+    viewTermsOfUse: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
@@ -639,6 +718,113 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
       badgeLabel: 'Publicidade',
       sponsoredAriaLabel: 'Anúncio patrocinado',
     },
+    legal: {
+      sectionTitle: 'Informações legais',
+      termsTitle: 'Termos de Uso',
+      termsCardDesc: 'Condições para utilizar o DroidPort Store.',
+      privacyTitle: 'Política de Privacidade',
+      privacyCardDesc: 'Entenda como seus dados são tratados.',
+      deleteAccountTitle: 'Exclusão de Conta',
+      deleteAccountCardDesc: 'Solicitar remoção da conta e dos dados associados.',
+      readDocument: 'Ler documento',
+      versionPrefix: 'v',
+      updatedAtLabel: 'Atualizado em',
+      backToConsent: 'Voltar para o aceite',
+      back: 'Voltar',
+      gateTitle: 'Bem-vindo ao DroidPort Store!',
+      gateDescription:
+        'Antes de começar, precisamos que você leia e aceite nossos Termos de Uso e nossa Política de Privacidade. Esses documentos explicam as condições de utilização do aplicativo e como tratamos suas informações.',
+      gateReconsentBadge: 'Documentos atualizados',
+      gateReconsentTitle: 'Atualizamos nossos documentos',
+      gateReconsentDesc:
+        'Houve uma atualização relevante nos Termos de Uso ou na Política de Privacidade. Leia e confirme novamente para continuar utilizando o aplicativo.',
+      gatePreviousVersion: 'Versão anterior aceita:',
+      gateCurrentVersion: 'Versão atual:',
+      checkboxTerms: 'Li e aceito os Termos de Uso.',
+      checkboxPrivacy: 'Li e estou ciente da Política de Privacidade.',
+      continueAction: 'Continuar',
+      savingAction: 'Registrando...',
+      declineAction: 'Recusar',
+      declineNoticeTitle: 'Aceite necessário para continuar',
+      declineNoticeBody:
+        'Para utilizar o DroidPort Store, é obrigatório aceitar os Termos de Uso e confirmar ciência da Política de Privacidade. O aplicativo permanecerá bloqueado até que ambas as opções sejam marcadas.',
+      pendingConfigTitle: 'Dados do responsável pendentes de preenchimento',
+      pendingConfigBody:
+        'Algumas informações institucionais ainda não foram configuradas pelo responsável do aplicativo e aparecem sinalizadas no documento:',
+      contactCardTitle: 'Canal oficial de privacidade e suporte',
+      contactCardDesc:
+        'Use este canal para tirar dúvidas sobre privacidade ou sobre o app.',
+      contactEmailLabel: 'E-mail oficial',
+      contactSendEmail: 'Enviar e-mail',
+      contactCopyEmail: 'Copiar e-mail',
+      contactCopied: 'E-mail copiado',
+      contactPendingNotice:
+        'O e-mail oficial de privacidade ainda está pendente de preenchimento pelo responsável do aplicativo.',
+      contactPurposes:
+        'Exclusão de conta • Acesso a dados • Correção • Dúvidas de privacidade',
+      deleteScreenHeading: 'Excluir minha conta',
+      deleteScreenDesc:
+        'Você pode solicitar a exclusão da sua conta e dos dados pessoais associados ao DroidPort Store.',
+      deleteGuestTitle: 'Nenhuma conta Google conectada',
+      deleteGuestDesc:
+        'Não há nenhuma conta Google autenticada neste dispositivo no momento. Se você possui uma conta no DroidPort Store e deseja excluí-la, entre com ela abaixo para confirmar a remoção permanente.',
+      deleteGuestLocalHint:
+        'Preferências, favoritos e histórico local deste aparelho podem ser limpos diretamente nas Configurações.',
+      deleteGuestSignInBtn: 'Entrar com Google para excluir conta',
+      deleteAccountLabel: 'Conta conectada atualmente',
+      deleteSwitchAccount: 'Sair desta conta',
+      deleteRemovedTitle: 'O que será removido permanentemente',
+      deleteRemovedItems: [
+        'Identificador da conta, e-mail, nome de exibição e foto de perfil armazenados',
+        'Histórico de visualizações sincronizado na nuvem e cache local deste aparelho',
+        'Histórico de downloads sincronizado na nuvem e registros locais deste aparelho',
+        'Coleções personalizadas e vínculos de jogos criados pela conta',
+        'Relatos de desempenho publicados pela sua conta na comunidade',
+        'Outros dados pessoais associados à conta no aplicativo, quando aplicável',
+      ],
+      deleteRetainedTitle: 'O que pode ser mantido',
+      deleteRetainedBody:
+        'Para cumprimento de obrigação legal (art. 16 da LGPD), os registros históricos de aceite dos Termos de Uso e ciência da Política de Privacidade são desvinculados e anonimizados, sem manter seu identificador de conta ou dados de perfil.',
+      deleteRetainedLocalBody:
+        'Arquivos já baixados anteriormente na memória do seu dispositivo pelo navegador ou pelo LibreTorrent permanecem no aparelho e devem ser apagados manualmente, se desejar.',
+      deleteReauthTitle: 'Confirme sua identidade antes de excluir',
+      deleteReauthDesc:
+        'Por segurança, a exclusão permanente exige um login recente com a sua conta Google. Confirme sua conta para liberar a exclusão.',
+      deleteReauthBtn: 'Confirmar identidade com Google',
+      deleteReauthVerified: 'Identidade confirmada recentemente',
+      deleteConfirmCheckbox:
+        'Entendo que esta ação é permanente, irreversível e removerá minha conta e os dados associados.',
+      deleteConfirmInputLabel: 'Digite a palavra abaixo para confirmar:',
+      deleteConfirmInputPlaceholder: 'Digite EXCLUIR',
+      deleteSubmitBtn: 'Confirmar exclusão da conta',
+      deleteSubmittingBtn: 'Excluindo conta...',
+      deleteErrorTitle: 'A exclusão não foi concluída',
+      deleteErrorNotDeployed:
+        'O serviço de exclusão automatizada ainda não está ativo no servidor. Sua conta e seus dados não foram removidos.',
+      deleteErrorUnauthenticated:
+        'Sua sessão expirou ou não pôde ser validada. Confirme novamente sua conta Google e tente outra vez.',
+      deleteErrorInvalidConfirmation:
+        'Digite a palavra de confirmação exatamente como indicado para continuar.',
+      deleteErrorNetwork:
+        'Não foi possível se conectar ao servidor para concluir a exclusão. Verifique sua internet e tente novamente.',
+      deleteErrorGeneric:
+        'Ocorreu uma falha ao processar a exclusão no servidor. Sua conta não foi marcada como excluída.',
+      deleteErrorContactHint:
+        'Se o problema persistir, solicite a exclusão manual pelo canal oficial de privacidade abaixo.',
+      deleteSuccessTitle: 'Conta excluída com sucesso',
+      deleteSuccessDesc:
+        'Sua conta Google vinculada ao DroidPort Store e os dados pessoais associados foram removidos do servidor e desconectados deste dispositivo.',
+      deleteSuccessAtLabel: 'Confirmado em',
+      deleteSuccessReturnBtn: 'Voltar ao início',
+      deleteSummaryTitle: 'Resumo confirmado pelo servidor',
+      deleteSummaryViews: 'Visualizações removidas',
+      deleteSummaryDownloads: 'Downloads removidos',
+      deleteSummaryCollections: 'Coleções removidas',
+      deleteSummaryReports: 'Relatos removidos',
+      deleteSummaryConsentsAnonymized: 'Registros de aceite anonimizados',
+      viewPrivacyPolicy: 'Política de Privacidade',
+      viewTermsOfUse: 'Termos de Uso',
+    },
   },
   en: {
     nav: {
@@ -958,6 +1144,113 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
     ads: {
       badgeLabel: 'Sponsored',
       sponsoredAriaLabel: 'Sponsored advertisement',
+    },
+    legal: {
+      sectionTitle: 'Legal information',
+      termsTitle: 'Terms of Use',
+      termsCardDesc: 'Conditions for using DroidPort Store.',
+      privacyTitle: 'Privacy Policy',
+      privacyCardDesc: 'Understand how your data is handled.',
+      deleteAccountTitle: 'Account Deletion',
+      deleteAccountCardDesc: 'Request removal of your account and associated data.',
+      readDocument: 'Read document',
+      versionPrefix: 'v',
+      updatedAtLabel: 'Updated on',
+      backToConsent: 'Back to consent',
+      back: 'Back',
+      gateTitle: 'Welcome to DroidPort Store!',
+      gateDescription:
+        'Before getting started, please read and accept our Terms of Use and Privacy Policy. These documents explain the conditions for using the app and how we handle your information.',
+      gateReconsentBadge: 'Updated documents',
+      gateReconsentTitle: 'We updated our documents',
+      gateReconsentDesc:
+        'There was a material update to our Terms of Use or Privacy Policy. Please review and confirm again to continue using the app.',
+      gatePreviousVersion: 'Previously accepted:',
+      gateCurrentVersion: 'Current version:',
+      checkboxTerms: 'I have read and accept the Terms of Use.',
+      checkboxPrivacy: 'I have read and acknowledge the Privacy Policy.',
+      continueAction: 'Continue',
+      savingAction: 'Saving...',
+      declineAction: 'Decline',
+      declineNoticeTitle: 'Acceptance required to continue',
+      declineNoticeBody:
+        'To use DroidPort Store, you must accept the Terms of Use and acknowledge the Privacy Policy. The app remains locked until both boxes are checked.',
+      pendingConfigTitle: 'Operator details pending completion',
+      pendingConfigBody:
+        'Some institutional details have not yet been configured by the app operator and are clearly marked in the document:',
+      contactCardTitle: 'Official privacy & support channel',
+      contactCardDesc:
+        'Use this channel to ask questions about privacy or the app.',
+      contactEmailLabel: 'Official email',
+      contactSendEmail: 'Send email',
+      contactCopyEmail: 'Copy email',
+      contactCopied: 'Email copied',
+      contactPendingNotice:
+        'The official privacy email is still pending completion by the app operator.',
+      contactPurposes:
+        'Account deletion • Data access • Correction • Privacy questions',
+      deleteScreenHeading: 'Delete my account',
+      deleteScreenDesc:
+        'You can request the deletion of your account and the personal data associated with DroidPort Store.',
+      deleteGuestTitle: 'No Google account signed in',
+      deleteGuestDesc:
+        'There is no Google account currently signed in on this device. If you have a DroidPort Store account you wish to delete, sign in below to confirm permanent removal.',
+      deleteGuestLocalHint:
+        'Local preferences, favorites, and device history can be cleared directly from Settings.',
+      deleteGuestSignInBtn: 'Sign in with Google to delete account',
+      deleteAccountLabel: 'Currently signed-in account',
+      deleteSwitchAccount: 'Sign out of this account',
+      deleteRemovedTitle: 'What will be permanently removed',
+      deleteRemovedItems: [
+        'Stored account ID, email address, display name, and profile photo',
+        'Synced viewing history and local viewing cache on this device',
+        'Synced download history and local download records on this device',
+        'Custom collections and linked catalog games',
+        'Community device performance reports submitted by your account',
+        'Other personal data associated with your account, where applicable',
+      ],
+      deleteRetainedTitle: 'What may be retained',
+      deleteRetainedBody:
+        'To comply with legal obligations (LGPD Art. 16), historical acceptance records for Terms of Use and Privacy Policy are unlinked and anonymized without keeping your account ID or profile data.',
+      deleteRetainedLocalBody:
+        'Files already downloaded to your device storage via your browser or LibreTorrent remain on your device until you remove them manually.',
+      deleteReauthTitle: 'Confirm your identity before deleting',
+      deleteReauthDesc:
+        'For your safety, permanent deletion requires a recent Google sign-in. Confirm your account to unlock deletion.',
+      deleteReauthBtn: 'Verify identity with Google',
+      deleteReauthVerified: 'Identity verified recently',
+      deleteConfirmCheckbox:
+        'I understand this action is permanent, irreversible, and will remove my account and associated data.',
+      deleteConfirmInputLabel: 'Type the word below to confirm:',
+      deleteConfirmInputPlaceholder: 'Type DELETE',
+      deleteSubmitBtn: 'Confirm account deletion',
+      deleteSubmittingBtn: 'Deleting account...',
+      deleteErrorTitle: 'Deletion was not completed',
+      deleteErrorNotDeployed:
+        'The automated deletion service is not yet active on the server. Your account and data were not removed.',
+      deleteErrorUnauthenticated:
+        'Your session expired or could not be verified. Please confirm your Google account again and retry.',
+      deleteErrorInvalidConfirmation:
+        'Please type the confirmation word exactly as shown to proceed.',
+      deleteErrorNetwork:
+        'Could not reach the server to complete deletion. Check your connection and try again.',
+      deleteErrorGeneric:
+        'Something went wrong while deleting your account on the server. Your account was not marked as deleted.',
+      deleteErrorContactHint:
+        'If the issue continues, request manual deletion through the official privacy channel below.',
+      deleteSuccessTitle: 'Account deleted successfully',
+      deleteSuccessDesc:
+        'Your Google account linked to DroidPort Store and its associated personal data were removed from the server and signed out of this device.',
+      deleteSuccessAtLabel: 'Confirmed at',
+      deleteSuccessReturnBtn: 'Return to Home',
+      deleteSummaryTitle: 'Server-confirmed summary',
+      deleteSummaryViews: 'Views removed',
+      deleteSummaryDownloads: 'Downloads removed',
+      deleteSummaryCollections: 'Collections removed',
+      deleteSummaryReports: 'Reports removed',
+      deleteSummaryConsentsAnonymized: 'Consent records anonymized',
+      viewPrivacyPolicy: 'Privacy Policy',
+      viewTermsOfUse: 'Terms of Use',
     },
   },
   es: {
@@ -1279,6 +1572,113 @@ export const TRANSLATIONS: Record<AppLanguage, AppTranslations> = {
     ads: {
       badgeLabel: 'Publicidad',
       sponsoredAriaLabel: 'Anuncio patrocinado',
+    },
+    legal: {
+      sectionTitle: 'Información legal',
+      termsTitle: 'Términos de Uso',
+      termsCardDesc: 'Condiciones para utilizar DroidPort Store.',
+      privacyTitle: 'Política de Privacidad',
+      privacyCardDesc: 'Entiende cómo se tratan tus datos.',
+      deleteAccountTitle: 'Eliminación de Cuenta',
+      deleteAccountCardDesc: 'Solicitar eliminación de la cuenta y datos asociados.',
+      readDocument: 'Leer documento',
+      versionPrefix: 'v',
+      updatedAtLabel: 'Actualizado el',
+      backToConsent: 'Volver a la aceptación',
+      back: 'Volver',
+      gateTitle: '¡Bienvenido a DroidPort Store!',
+      gateDescription:
+        'Antes de comenzar, necesitamos que leas y aceptes nuestros Términos de Uso y nuestra Política de Privacidad. Estos documentos explican las condiciones de uso de la aplicación y cómo tratamos tu información.',
+      gateReconsentBadge: 'Documentos actualizados',
+      gateReconsentTitle: 'Actualizamos nuestros documentos',
+      gateReconsentDesc:
+        'Hubo una actualización relevante en los Términos de Uso o la Política de Privacidad. Léelos y confirma nuevamente para continuar.',
+      gatePreviousVersion: 'Versión anterior aceptada:',
+      gateCurrentVersion: 'Versión actual:',
+      checkboxTerms: 'He leído y acepto los Términos de Uso.',
+      checkboxPrivacy: 'He leído y estoy al tanto de la Política de Privacidad.',
+      continueAction: 'Continuar',
+      savingAction: 'Guardando...',
+      declineAction: 'Rechazar',
+      declineNoticeTitle: 'Aceptación necesaria para continuar',
+      declineNoticeBody:
+        'Para usar DroidPort Store es obligatorio aceptar los Términos de Uso y confirmar conocimiento de la Política de Privacidad. La app permanecerá bloqueada hasta marcar ambas casillas.',
+      pendingConfigTitle: 'Datos del responsable pendientes',
+      pendingConfigBody:
+        'Algunos datos institucionales aún no fueron configurados por el responsable de la aplicación y aparecen marcados en el documento:',
+      contactCardTitle: 'Canal oficial de privacidad y soporte',
+      contactCardDesc:
+        'Usa este canal para resolver dudas sobre privacidad o sobre la app.',
+      contactEmailLabel: 'Correo oficial',
+      contactSendEmail: 'Enviar correo',
+      contactCopyEmail: 'Copiar correo',
+      contactCopied: 'Correo copiado',
+      contactPendingNotice:
+        'El correo oficial de privacidad aún está pendiente de configuración por el responsable.',
+      contactPurposes:
+        'Eliminación de cuenta • Acceso a datos • Corrección • Dudas de privacidad',
+      deleteScreenHeading: 'Eliminar mi cuenta',
+      deleteScreenDesc:
+        'Puedes solicitar la eliminación de tu cuenta y de los datos personales asociados a DroidPort Store.',
+      deleteGuestTitle: 'Ninguna cuenta de Google conectada',
+      deleteGuestDesc:
+        'No hay ninguna cuenta de Google iniciada en este dispositivo. Si tienes una cuenta en DroidPort Store y deseas eliminarla, inicia sesión abajo para confirmar la eliminación permanente.',
+      deleteGuestLocalHint:
+        'Las preferencias, favoritos y el historial local pueden borrarse directamente en Ajustes.',
+      deleteGuestSignInBtn: 'Iniciar sesión con Google para eliminar',
+      deleteAccountLabel: 'Cuenta conectada actualmente',
+      deleteSwitchAccount: 'Cerrar sesión de esta cuenta',
+      deleteRemovedTitle: 'Qué se eliminará permanentemente',
+      deleteRemovedItems: [
+        'ID de cuenta, correo electrónico, nombre visible y foto de perfil almacenados',
+        'Historial de vistas sincronizado y caché local en este dispositivo',
+        'Historial de descargas sincronizado y registros locales en este dispositivo',
+        'Colecciones personalizadas y juegos vinculados',
+        'Reportes de rendimiento publicados por tu cuenta',
+        'Otros datos personales asociados a la cuenta, cuando corresponda',
+      ],
+      deleteRetainedTitle: 'Qué puede conservarse',
+      deleteRetainedBody:
+        'Por obligación legal (LGPD art. 16), los registros históricos de aceptación de los Términos de Uso y la Política de Privacidad se desvinculan y anonimizan, sin conservar tu ID ni datos de perfil.',
+      deleteRetainedLocalBody:
+        'Los archivos ya descargados en tu dispositivo mediante el navegador o LibreTorrent permanecen allí hasta que los elimines manualmente.',
+      deleteReauthTitle: 'Confirma tu identidad antes de eliminar',
+      deleteReauthDesc:
+        'Por seguridad, la eliminación permanente requiere un inicio de sesión reciente con Google. Confirma tu cuenta para continuar.',
+      deleteReauthBtn: 'Confirmar identidad con Google',
+      deleteReauthVerified: 'Identidad verificada recientemente',
+      deleteConfirmCheckbox:
+        'Entiendo que esta acción es permanente, irreversible y eliminará mi cuenta y los datos asociados.',
+      deleteConfirmInputLabel: 'Escribe la palabra de abajo para confirmar:',
+      deleteConfirmInputPlaceholder: 'Escribe ELIMINAR',
+      deleteSubmitBtn: 'Confirmar eliminación de cuenta',
+      deleteSubmittingBtn: 'Eliminando cuenta...',
+      deleteErrorTitle: 'La eliminación no se completó',
+      deleteErrorNotDeployed:
+        'El servicio de eliminación automática aún no está activo en el servidor. Tu cuenta y datos no fueron eliminados.',
+      deleteErrorUnauthenticated:
+        'Tu sesión expiró o no pudo validarse. Confirma tu cuenta de Google nuevamente e inténtalo otra vez.',
+      deleteErrorInvalidConfirmation:
+        'Escribe la palabra de confirmación exactamente como se indica.',
+      deleteErrorNetwork:
+        'No se pudo conectar con el servidor para completar la eliminación. Revisa tu conexión e inténtalo de nuevo.',
+      deleteErrorGeneric:
+        'Ocurrió un error al procesar la eliminación en el servidor. Tu cuenta no fue marcada como eliminada.',
+      deleteErrorContactHint:
+        'Si el problema persiste, solicita la eliminación manual mediante el canal oficial de privacidad abajo.',
+      deleteSuccessTitle: 'Cuenta eliminada con éxito',
+      deleteSuccessDesc:
+        'Tu cuenta de Google vinculada a DroidPort Store y sus datos personales asociados fueron eliminados del servidor y desconectados de este dispositivo.',
+      deleteSuccessAtLabel: 'Confirmado el',
+      deleteSuccessReturnBtn: 'Volver al inicio',
+      deleteSummaryTitle: 'Resumen confirmado por el servidor',
+      deleteSummaryViews: 'Vistas eliminadas',
+      deleteSummaryDownloads: 'Descargas eliminadas',
+      deleteSummaryCollections: 'Colecciones eliminadas',
+      deleteSummaryReports: 'Reportes eliminados',
+      deleteSummaryConsentsAnonymized: 'Registros de aceptación anonimizados',
+      viewPrivacyPolicy: 'Política de Privacidad',
+      viewTermsOfUse: 'Términos de Uso',
     },
   },
 };

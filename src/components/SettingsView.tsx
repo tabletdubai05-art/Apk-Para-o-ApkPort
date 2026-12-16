@@ -3,8 +3,10 @@ import type { User } from '@supabase/supabase-js';
 import { Browser } from '@capacitor/browser';
 import {
   Check,
+  ChevronRight,
   Download,
   ExternalLink,
+  FileText,
   Globe,
   HardDrive,
   HeartOff,
@@ -17,7 +19,15 @@ import {
   ShieldCheck,
   Sun,
   Trash2,
+  UserX,
 } from 'lucide-react';
+import {
+  LEGAL_LAST_UPDATED_DISPLAY,
+  PRIVACY_VERSION,
+  resolveLegalContactConfig,
+  TERMS_VERSION,
+  type LegalDocumentType,
+} from '../config/legal';
 import { usePreferences } from '../context/PreferencesContext';
 import {
   LANGUAGE_NAMES,
@@ -27,6 +37,7 @@ import {
 import {
   communitySupabase,
   isNativeApp,
+  PENDING_ACCOUNT_DELETE_KEY,
   PENDING_REPORT_GAME_KEY,
   signInCommunityWithGoogle,
 } from '../lib/communitySupabase';
@@ -41,6 +52,8 @@ interface SettingsViewProps {
   onCheckUpdatesNow: () => Promise<'up-to-date' | 'update-available' | 'error'>;
   onClearCache: () => Promise<void>;
   onClearFavorites: () => void;
+  onOpenLegalDocument: (doc: LegalDocumentType) => void;
+  onOpenAccountDeletion: () => void;
 }
 
 const LIBRETORRENT_PLAY_STORE_URL =
@@ -73,12 +86,15 @@ export function SettingsView({
   onCheckUpdatesNow,
   onClearCache,
   onClearFavorites,
+  onOpenLegalDocument,
+  onOpenAccountDeletion,
 }: SettingsViewProps) {
   const {
     themePreference,
     setThemePreference,
     languagePreference,
     deviceLanguage,
+    language,
     setLanguagePreference,
     autoCheckUpdates,
     setAutoCheckUpdates,
@@ -126,6 +142,7 @@ export function SettingsView({
     try {
       try {
         localStorage.removeItem(PENDING_REPORT_GAME_KEY);
+        localStorage.removeItem(PENDING_ACCOUNT_DELETE_KEY);
       } catch {
         // Ignore
       }
@@ -637,7 +654,98 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* 5. App Information */}
+      {/* 5. Legal Information */}
+      {(() => {
+        const legalContact = resolveLegalContactConfig();
+        const updatedDisplay = LEGAL_LAST_UPDATED_DISPLAY[language];
+        return (
+          <section className="rounded-2xl bg-white dark:bg-[#1B1924] purple:bg-[#20143A] border border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] divide-y divide-[#E2E4EC] dark:divide-[#2A2738] purple:divide-[#392466] overflow-hidden">
+            <div className="px-4 pt-4 pb-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD]">
+                {t.legal.sectionTitle}
+              </h3>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onOpenLegalDocument('terms')}
+              className="w-full min-h-[60px] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F4F5F9]/70 dark:hover:bg-[#0F0E13]/50 purple:hover:bg-[#170E2B]/60 transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#F4F5F9] dark:bg-[#0F0E13] purple:bg-[#170E2B] border border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] flex items-center justify-center text-[#6366F1] dark:text-[#8B5CF6] purple:text-[#C084FC] shrink-0">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#111827] dark:text-white truncate">
+                    {t.legal.termsTitle}
+                  </p>
+                  <p className="text-xs text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] font-mono-nums truncate mt-0.5">
+                    {t.legal.versionPrefix}
+                    {TERMS_VERSION} • {t.legal.updatedAtLabel} {updatedDisplay}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenLegalDocument('privacy')}
+              className="w-full min-h-[60px] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F4F5F9]/70 dark:hover:bg-[#0F0E13]/50 purple:hover:bg-[#170E2B]/60 transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#F4F5F9] dark:bg-[#0F0E13] purple:bg-[#170E2B] border border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] flex items-center justify-center text-[#6366F1] dark:text-[#8B5CF6] purple:text-[#C084FC] shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#111827] dark:text-white truncate">
+                    {t.legal.privacyTitle}
+                  </p>
+                  <p className="text-xs text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] font-mono-nums truncate mt-0.5">
+                    {t.legal.versionPrefix}
+                    {PRIVACY_VERSION} • {t.legal.updatedAtLabel} {updatedDisplay}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenAccountDeletion}
+              className="w-full min-h-[60px] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-rose-500/5 transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 dark:text-rose-400 shrink-0">
+                  <UserX className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#111827] dark:text-white truncate">
+                    {t.legal.deleteAccountTitle}
+                  </p>
+                  <p className="text-xs text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] truncate mt-0.5">
+                    {t.legal.deleteAccountCardDesc}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] shrink-0" />
+            </button>
+
+            {legalContact.contactEmail && (
+              <div className="px-4 py-3 bg-[#F4F5F9]/60 dark:bg-[#0F0E13]/40 purple:bg-[#170E2B]/50">
+                <p className="text-[11px] text-[#525866] dark:text-[#9CA3AF] purple:text-[#C4B5FD] break-all">
+                  {t.legal.contactEmailLabel}:{' '}
+                  <span className="font-semibold text-[#111827] dark:text-white">
+                    {legalContact.contactEmail}
+                  </span>
+                </p>
+              </div>
+            )}
+          </section>
+        );
+      })()}
+
+      {/* 6. App Information */}
       <section className="rounded-2xl bg-white dark:bg-[#1B1924] purple:bg-[#20143A] border border-[#E2E4EC] dark:border-[#2A2738] purple:border-[#392466] p-4 space-y-3">
         <div className="flex items-center gap-2.5">
           <Info className="w-5 h-5 text-[#6366F1] purple:text-[#C084FC]" />

@@ -8,6 +8,7 @@ const COMMUNITY_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0a2l0cnhzc2RrbmNqcHd6dmpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1OTY0MDQsImV4cCI6MjExMDE3MjQwNH0.j-w8V7V7br8jcigfjKfPDcRAiGc2i5VA-9jiHPFcFko';
 
 export const PENDING_REPORT_GAME_KEY = 'droidport_pending_report_game_v1';
+export const PENDING_ACCOUNT_DELETE_KEY = 'droidport_pending_account_delete_v1';
 export const NATIVE_OAUTH_REDIRECT_URL = 'droidport://login-callback';
 
 const processedAuthCodes = new Set<string>();
@@ -132,7 +133,15 @@ export function parsePkceOAuthCallback(rawUrl: string): ParsedOAuthCallback {
   return { valid: true, code };
 }
 
-export async function signInCommunityWithGoogle(): Promise<void> {
+export interface GoogleSignInOptions {
+  prompt?: 'select_account' | 'consent';
+}
+
+export async function signInCommunityWithGoogle(
+  options?: GoogleSignInOptions
+): Promise<void> {
+  const queryParams = options?.prompt ? { prompt: options.prompt } : undefined;
+
   if (isNativeApp()) {
     const redirectTo = getNativeOAuthRedirectUrl();
     const { data, error } = await communitySupabase.auth.signInWithOAuth({
@@ -140,6 +149,7 @@ export async function signInCommunityWithGoogle(): Promise<void> {
       options: {
         redirectTo,
         skipBrowserRedirect: true,
+        queryParams,
       },
     });
 
@@ -162,6 +172,7 @@ export async function signInCommunityWithGoogle(): Promise<void> {
     provider: 'google',
     options: {
       redirectTo: window.location.origin,
+      queryParams,
     },
   });
 
