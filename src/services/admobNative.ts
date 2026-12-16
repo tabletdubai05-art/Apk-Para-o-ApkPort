@@ -10,6 +10,8 @@ import { isNativeApp } from '../lib/communitySupabase';
 export const TEST_ADMOB_APP_ID = 'ca-app-pub-3940256099942544~3347511713';
 export const TEST_NATIVE_AD_UNIT_ID = 'ca-app-pub-3940256099942544/2247696110';
 export const NATIVE_AD_INTERVAL = 3;
+/** Desativa toda exibição e inicialização de anúncios até que os anúncios reais sejam configurados. */
+export const NATIVE_ADS_ENABLED: boolean = false;
 
 export interface AdMobNativeConfig {
   adId: string;
@@ -164,7 +166,7 @@ function enqueueFeedOperation<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 export function ensureAdMobInitialized(): Promise<boolean> {
-  if (!isNativeApp()) {
+  if (!NATIVE_ADS_ENABLED || !isNativeApp()) {
     return Promise.resolve(false);
   }
 
@@ -190,7 +192,7 @@ export async function createManagedNativeAdFeed(options: {
   feedId: string;
   theme: 'dark' | 'light' | 'purple';
 }): Promise<NativeAdFeed | null> {
-  if (!isNativeApp()) {
+  if (!NATIVE_ADS_ENABLED || !isNativeApp()) {
     return null;
   }
 

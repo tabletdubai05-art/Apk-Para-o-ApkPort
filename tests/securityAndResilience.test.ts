@@ -57,8 +57,11 @@ import {
   upsertLocalViewHistory,
 } from '../src/services/userHistory';
 import {
+  createManagedNativeAdFeed,
+  ensureAdMobInitialized,
   getNativeAdStyleForTheme,
   isValidAdMobUnitId,
+  NATIVE_ADS_ENABLED,
   resolveAdMobNativeConfig,
   shouldRenderNativeAdAfterIndex,
   TEST_NATIVE_AD_UNIT_ID,
@@ -798,6 +801,15 @@ describe('userHistory — Deduplicação, Agrupamento Temporal, Isolamento e Sta
 });
 
 describe('admobNative — Native Ads, Regras de Intervalo (a cada 3) e Temas', () => {
+  it('mantém anúncios desativados até habilitação explícita', async () => {
+    assert.equal(NATIVE_ADS_ENABLED, false);
+    assert.equal(await ensureAdMobInitialized(), false);
+    assert.equal(
+      await createManagedNativeAdFeed({ feedId: 'test-feed', theme: 'purple' }),
+      null
+    );
+  });
+
   it('renderiza exatamente 1 anúncio após cada 3 itens na listagem', () => {
     const total = 10;
     const positions = Array.from({ length: total }, (_, idx) =>

@@ -272,7 +272,8 @@ export function getLegalDocument(
           {
             heading: '6. Advertising',
             paragraphs: [
-              'In the Android app, DroidPort Store may display native advertisements provided by Google AdMob in the Home, Games, Categories, and Apps listings (one ad per three items). Ads are not shown in the Featured carousel, Favorites, History, Settings, item detail screens, or legal screens.',
+              'Advertising is currently disabled in DroidPort Store.',
+              'If advertising is enabled in future Android versions, the app may display native advertisements provided by Google AdMob in the Home, Games, Categories, and Apps listings. The Featured carousel, Favorites, History, Settings, item detail screens, and legal screens remain free of ads.',
             ],
           },
           {
@@ -347,7 +348,7 @@ export function getLegalDocument(
             'Catalog server (Supabase): public read of games, apps, categories, Discord invite link, and app version configuration.',
             'Account & community server (Supabase): Google authentication, performance reports, custom collections, synced history, and legal acceptance records, isolated per authenticated user.',
             'Google LLC (Google OAuth): optional sign-in when chosen by the user.',
-            'Google AdMob (Android native builds only): serves native advertisements in catalog listings and may process device/advertising identifiers and diagnostics subject to Google privacy policies.',
+            'Google AdMob (Android native builds only — currently disabled): ad display is temporarily turned off, and the app does not request ads or start the ad flow. If enabled in future versions, the Google Mobile Ads SDK may process device/advertising identifiers and diagnostics subject to Google privacy policies.',
             'External services opened by you: system browser, LibreTorrent, YouTube, Discord, and external download hosts.',
           ],
         },
@@ -427,7 +428,8 @@ export function getLegalDocument(
           {
             heading: '6. Publicidad',
             paragraphs: [
-              'En la versión para Android, DroidPort Store puede mostrar anuncios nativos de Google AdMob en Inicio, Juegos, Categorías y Apps (uno cada tres elementos). No se muestran anuncios en Destacados, Favoritos, Historial, Ajustes, pantallas de detalles ni pantallas legales.',
+              'La exhibición de anuncios está actualmente desactivada en DroidPort Store.',
+              'Si la publicidad se activa en futuras versiones para Android, la app podrá mostrar anuncios nativos de Google AdMob en Inicio, Juegos, Categorías y Apps, manteniendo sin anuncios Destacados, Favoritos, Historial, Ajustes, pantallas de detalles y pantallas legales.',
             ],
           },
           {
@@ -501,7 +503,7 @@ export function getLegalDocument(
             'Servidor de catálogo (Supabase): lectura pública de juegos, apps, categorías, enlace de Discord y configuración de versión.',
             'Servidor de cuenta y comunidad (Supabase): autenticación Google, reportes, colecciones, historial y aceptaciones legales, con aislamiento por usuario.',
             'Google LLC (OAuth): autenticación opcional cuando el usuario elige iniciar sesión.',
-            'Google AdMob (solo Android): anuncios nativos en los listados del catálogo; puede tratar identificadores publicitarios/del dispositivo y diagnósticos según las políticas de Google.',
+            'Google AdMob (solo Android — actualmente desactivado): la exhibición de anuncios está temporalmente desactivada y la app no solicita anuncios ni inicia el flujo publicitario. Si se activa en futuras versiones, el SDK Google Mobile Ads podrá tratar identificadores publicitarios/del dispositivo y diagnósticos según las políticas de Google.',
             'Servicios externos abiertos por ti: navegador del sistema, LibreTorrent, YouTube, Discord y servidores externos.',
           ],
         },
@@ -593,8 +595,8 @@ export function getLegalDocument(
         {
           heading: '6. Publicidade',
           paragraphs: [
-            'Na versão Android, o DroidPort Store pode exibir anúncios nativos fornecidos pelo Google AdMob nas listagens de Início, Jogos, Categorias e Apps (na proporção de um anúncio a cada 3 itens).',
-            'Não são exibidos anúncios no carrossel de Destaques, em Favoritos, no Histórico, nas Configurações, nas páginas de detalhes de jogos/apps ou nas telas jurídicas e de exclusão de conta.',
+            'A exibição de anúncios está atualmente desativada no DroidPort Store.',
+            'Caso a publicidade venha a ser ativada em versões futuras para Android, o aplicativo poderá exibir anúncios nativos fornecidos pelo Google AdMob nas listagens de Início, Jogos, Categorias e Apps, mantendo livres de anúncios o carrossel de Destaques, Favoritos, Histórico, Configurações, páginas de detalhes de jogos/apps e telas jurídicas e de exclusão de conta.',
           ],
         },
         {
@@ -686,7 +688,7 @@ export function getLegalDocument(
           'Servidor de catálogo (Supabase): utilizado para leitura pública de jogos, aplicativos, categorias, convite do Discord e verificação de versão/atualizações do app.',
           'Servidor de conta e comunidade (Supabase): utilizado exclusivamente para autenticação Google, relatos de desempenho, coleções personalizadas, histórico sincronizado e registros de aceite legal, com isolamento de acesso por usuário autenticado.',
           'Google LLC (Google OAuth): processa a autenticação apenas quando você escolhe entrar com sua conta Google.',
-          'Google AdMob (somente na versão Android): utilizado para exibir anúncios nativos nas listagens de Início, Jogos, Categorias e Apps. No Android, o SDK Google Mobile Ads pode tratar identificadores de publicidade/dispositivo, informações técnicas e dados de diagnóstico, conforme as políticas de privacidade do próprio Google.',
+          'Google AdMob (somente na versão Android — atualmente desativado): a exibição de anúncios está temporariamente desligada e o aplicativo não solicita anúncios nem inicia o fluxo publicitário. Quando ativado em versões futuras nas listagens do catálogo, o SDK Google Mobile Ads poderá tratar identificadores de publicidade/dispositivo, informações técnicas e dados de diagnóstico, conforme as políticas de privacidade do próprio Google.',
           'Serviços externos abertos por iniciativa do usuário: navegador do sistema, LibreTorrent, YouTube, Discord e servidores externos de arquivos possuem políticas de privacidade próprias, fora do controle do DroidPort Store.',
         ],
       },

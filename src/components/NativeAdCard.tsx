@@ -5,6 +5,7 @@ import {
 } from '@capacitor-community/admob';
 import { Megaphone } from 'lucide-react';
 import { usePreferences } from '../context/PreferencesContext';
+import { NATIVE_ADS_ENABLED } from '../services/admobNative';
 
 interface NativeAdCardProps {
   feed: NativeAdFeed | null;
@@ -29,7 +30,7 @@ function NativeAdCardComponent({ feed, slotKey }: NativeAdCardProps) {
     slotState.id === currentSlotId ? slotState.status : 'loading';
 
   useEffect(() => {
-    if (!feed || !currentSlotId) {
+    if (!NATIVE_ADS_ENABLED || !feed || !currentSlotId) {
       return;
     }
 
@@ -113,7 +114,7 @@ function NativeAdCardComponent({ feed, slotKey }: NativeAdCardProps) {
 
   // Na web, quando o SDK não estiver pronto ou quando o anúncio falhar ao carregar,
   // colapsa completamente sem deixar espaço vazio na listagem.
-  if (!feed || status === 'failed') {
+  if (!NATIVE_ADS_ENABLED || !feed || status === 'failed') {
     return null;
   }
 

@@ -53,6 +53,7 @@ import { usePreferences } from './context/PreferencesContext';
 import {
   createManagedNativeAdFeed,
   destroyManagedNativeAdFeed,
+  NATIVE_ADS_ENABLED,
   shouldRenderNativeAdAfterIndex,
 } from './services/admobNative';
 import {
@@ -2182,6 +2183,7 @@ export default function App() {
   }, [cloudDownloadHistory, communityUser?.id, downloadList]);
 
   const isAdFeedScreen =
+    NATIVE_ADS_ENABLED &&
     hasAcceptedCurrentLegal &&
     activeLegalView === null &&
     !selectedGame &&
@@ -2383,7 +2385,8 @@ export default function App() {
     emptyMessage: string,
     options?: { showAds?: boolean; adContext?: string }
   ) => {
-    const showAds = Boolean(options?.showAds) && Boolean(nativeAdFeed);
+    const showAds =
+      NATIVE_ADS_ENABLED && Boolean(options?.showAds) && Boolean(nativeAdFeed);
     const adContext = options?.adContext ?? activeTab;
 
     if (loading) {
@@ -2893,7 +2896,8 @@ export default function App() {
                             games={games}
                             onSelect={setSelectedCollectionId}
                           />
-                          {nativeAdFeed &&
+                          {NATIVE_ADS_ENABLED &&
+                            nativeAdFeed &&
                             shouldRenderNativeAdAfterIndex(
                               index,
                               filteredCollections.length
@@ -2915,7 +2919,8 @@ export default function App() {
                             games={games}
                             onSelect={setSelectedCollectionId}
                           />
-                          {nativeAdFeed &&
+                          {NATIVE_ADS_ENABLED &&
+                            nativeAdFeed &&
                             shouldRenderNativeAdAfterIndex(
                               index,
                               filteredCollections.length
@@ -3043,7 +3048,8 @@ export default function App() {
                           );
                         }}
                       />
-                      {nativeAdFeed &&
+                      {NATIVE_ADS_ENABLED &&
+                        nativeAdFeed &&
                         shouldRenderNativeAdAfterIndex(
                           index,
                           filteredApps.length
@@ -3077,7 +3083,8 @@ export default function App() {
                           );
                         }}
                       />
-                      {nativeAdFeed &&
+                      {NATIVE_ADS_ENABLED &&
+                        nativeAdFeed &&
                         shouldRenderNativeAdAfterIndex(
                           index,
                           filteredApps.length
